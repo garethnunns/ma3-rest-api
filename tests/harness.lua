@@ -1,4 +1,4 @@
--- Runs MA3RestAPI.lua outside grandMA3, against a small fake show, and
+-- Runs plugin/MA3RestAPI.lua outside grandMA3, against a small fake show, and
 -- checks what each route answers.  lua5.4 tests/harness.lua
 local failures = 0
 local function check(name, ok, detail)
@@ -144,7 +144,7 @@ local commands = {}
 function Cmd(command) commands[#commands + 1] = command; return 'Ok' end
 
 MA3RestAPITest = {}
-local Main = assert(loadfile(arg[1] or 'MA3RestAPI.lua'))('MA3 REST API', nil, nil, nil)
+local Main = assert(loadfile(arg[1] or 'plugin/MA3RestAPI.lua'))('MA3 REST API', nil, nil, nil)
 local T = MA3RestAPITest
 local function json(v) return T.encode(v) end
 T.state.allowed = { read = true, create = false, update = false, delete = false }

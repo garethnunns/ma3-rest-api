@@ -13,7 +13,7 @@
 - [ ] Tried in grandMA3 itself, not only the harness
 - [ ] Anything that changes the show needs the right permission (create, update or delete)
 - [ ] Nothing under `/api/v1` is renamed, removed or changes meaning - or, if it does, that's explained above
-- [ ] If the logo changed, `logo.svg`, `logo.png` and the plugin were all updated (`python3 scripts/embed_logo.py`)
+- [ ] If the logo changed, `assets/logo.svg`, `assets/logo.png` and the plugin were all updated (`python3 scripts/embed_logo.py`)
 - [ ] The README is updated if this changes what it describes
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for more.

@@ -18,7 +18,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y lua5.4
       - name: Tests
         run: lua5.4 tests/harness.lua
-      - name: Logo in the plugin matches logo.png
+      - name: Logo in the plugin matches assets/logo.png
         run: |
           python3 scripts/embed_logo.py
-          git diff --exit-code MA3RestAPI.lua || (echo "::error::Run python3 scripts/embed_logo.py and commit MA3RestAPI.lua" && exit 1)
+          git diff --exit-code plugin/MA3RestAPI.lua || (echo "::error::Run python3 scripts/embed_logo.py and commit plugin/MA3RestAPI.lua" && exit 1)

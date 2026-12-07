@@ -22,17 +22,17 @@ jobs:
       - name: Versions match the tag
         run: |
           tag="${GITHUB_REF_NAME#v}"
-          lua=$(sed -nE 's/^local PLUGIN_VERSION = "([^"]+)".*/\1/p' MA3RestAPI.lua)
-          xml=$(sed -nE 's/.*<UserPlugin [^>]*Version="([^"]+)".*/\1/p' MA3RestAPI.xml)
+          lua=$(sed -nE 's/^local PLUGIN_VERSION = "([^"]+)".*/\1/p' plugin/MA3RestAPI.lua)
+          xml=$(sed -nE 's/.*<UserPlugin [^>]*Version="([^"]+)".*/\1/p' plugin/MA3RestAPI.xml)
           echo "tag $tag, MA3RestAPI.lua $lua, MA3RestAPI.xml $xml"
           ok=1
-          [ "$lua" = "$tag" ] || { echo "::error file=MA3RestAPI.lua::PLUGIN_VERSION is $lua, not $tag"; ok=0; }
-          [ "$xml" = "$tag.0" ] || { echo "::error file=MA3RestAPI.xml::Version is $xml, not $tag.0"; ok=0; }
+          [ "$lua" = "$tag" ] || { echo "::error file=plugin/MA3RestAPI.lua::PLUGIN_VERSION is $lua, not $tag"; ok=0; }
+          [ "$xml" = "$tag.0" ] || { echo "::error file=plugin/MA3RestAPI.xml::Version is $xml, not $tag.0"; ok=0; }
           [ -s "docs/release-notes/$tag.md" ] || { echo "::error::No release notes: docs/release-notes/$tag.md"; ok=0; }
           [ $ok = 1 ]
 
       - name: Zip the plugin
-        run: zip "MA3RestAPI-${GITHUB_REF_NAME#v}.zip" MA3RestAPI.lua MA3RestAPI.xml
+        run: zip -j "MA3RestAPI-${GITHUB_REF_NAME#v}.zip" plugin/MA3RestAPI.lua plugin/MA3RestAPI.xml
 
       - name: Release
         env:
@@ -42,4 +42,4 @@ jobs:
             --title "$GITHUB_REF_NAME" \
             --notes-file "docs/release-notes/${GITHUB_REF_NAME#v}.md" \
             --verify-tag \
-            "MA3RestAPI-${GITHUB_REF_NAME#v}.zip" MA3RestAPI.lua MA3RestAPI.xml
+            "MA3RestAPI-${GITHUB_REF_NAME#v}.zip" plugin/MA3RestAPI.lua plugin/MA3RestAPI.xml

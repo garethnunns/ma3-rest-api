@@ -18,14 +18,15 @@ cd ma3-rest-api
 lua5.4 tests/harness.lua
 ```
 
-To try it in grandMA3, copy `MA3RestAPI.lua` and `MA3RestAPI.xml` into the plugin library and import it, as the [README](README.md#installing) says. After you change the Lua, import it again: grandMA3 keeps the copy it imported, not the file.
+To try it in grandMA3, copy `plugin/MA3RestAPI.lua` and `plugin/MA3RestAPI.xml` into the plugin library and import it, as the [README](README.md#installing) says. After you change the Lua, import it again: grandMA3 keeps the copy it imported, not the file.
 
 ## How it fits together
 
-- `MA3RestAPI.lua` is the whole plugin: the HTTP server, the routes, the JSON, its window and the embedded logo. grandMA3 loads it as one file, so it stays as one file.
-- `MA3RestAPI.xml` is what grandMA3 imports. It names the Lua file and holds the plugin's version.
+- `plugin/MA3RestAPI.lua` is the whole plugin: the HTTP server, the routes, the JSON, its window and the embedded logo. grandMA3 loads it as one file, so it stays as one file.
+- `plugin/MA3RestAPI.xml` is what grandMA3 imports. It names the Lua file and holds the plugin's version.
 - `tests/harness.lua` runs the plugin outside grandMA3, against a small stand-in for a show, and checks what each route answers.
-- `scripts/embed_logo.py` writes `logo.png` into the plugin.
+- `assets/` has the logo, and `scripts/embed_logo.py` writes `assets/logo.png` into the plugin.
+- `.claude/LEARNINGS.md` is what grandMA3 has been seen to do that its documentation doesn't say. Add to it whenever grandMA3 surprises you.
 
 ## Running the tests
 
@@ -39,15 +40,15 @@ Add checks for what you change. If a route needs something from the show that th
 
 ## Changing the logo
 
-1. Change `logo.svg`.
-2. Render it to a 128 pixel `logo.png`.
-3. Run `python3 scripts/embed_logo.py`, which writes it into `MA3RestAPI.lua` between the `-- logo:begin` and `-- logo:end` markers.
+1. Change `assets/logo.svg`.
+2. Render it to a 128 pixel `assets/logo.png`.
+3. Run `python3 scripts/embed_logo.py`, which writes it into `plugin/MA3RestAPI.lua` between the `-- logo:begin` and `-- logo:end` markers.
 
-Commit all three together. The checks fail if the logo in the plugin doesn't match `logo.png`.
+Commit all three together. The checks fail if the logo in the plugin doesn't match `assets/logo.png`.
 
 ## Releasing
 
-1. Change `PLUGIN_VERSION` in `MA3RestAPI.lua` and `Version` in `MA3RestAPI.xml`: `0.2.0` in the Lua is `0.2.0.0` in the XML.
+1. Change `PLUGIN_VERSION` in `plugin/MA3RestAPI.lua` and `Version` in `plugin/MA3RestAPI.xml`: `0.2.0` in the Lua is `0.2.0.0` in the XML.
 2. Write its release notes in `docs/release-notes/0.2.0.md`: `## New`, `## Improved` and `## Fixed`, a line for each change, as someone using it would notice it. Anything people have to do first goes under `## Before updating` at the top.
 3. Commit that to `main`.
 4. Tag it and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
@@ -63,7 +64,7 @@ These keep people's shows safe, so a pull request that breaks one will be asked 
 - **Nothing changes the show unless it's been allowed.** Creating, updating and deleting are each off until someone allows them on the console. A new route that changes the show needs the right permission, and anything that can do all three, like `POST /command`, needs all three.
 - **Requests stay small.** Each one is answered on grandMA3's own thread, so the console stands still while it's answered. Anything that could walk a whole show needs a limit.
 - **The API doesn't break.** Everything is under `/api/v1`. Adding a field or a route is fine; renaming or removing one, or changing what it means, needs a new API version and talking about first.
-- **Versions stay in step.** A release changes `PLUGIN_VERSION` in `MA3RestAPI.lua` and `Version` in `MA3RestAPI.xml` together.
+- **Versions stay in step.** A release changes `PLUGIN_VERSION` in `plugin/MA3RestAPI.lua` and `Version` in `plugin/MA3RestAPI.xml` together.
 
 And for the words people read: UK English, single dashes rather than double, and plain language.
 

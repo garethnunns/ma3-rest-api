@@ -1,6 +1,6 @@
 # MA3 REST API
 
-<img src="logo.svg" alt="MA3 REST API logo" width="80" align="left">
+<img src="assets/logo.svg" alt="MA3 REST API logo" width="80" align="left">
 
 ### grandMA3 over plain HTTP
 [![Checks](https://github.com/garethnunns/ma3-rest-api/actions/workflows/ci.yml/badge.svg)](https://github.com/garethnunns/ma3-rest-api/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/garethnunns/ma3-rest-api)](https://github.com/garethnunns/ma3-rest-api/releases/latest) [![grandMA3](https://img.shields.io/badge/grandMA3-2.5.1-397dff)](#installing) [![Lua](https://img.shields.io/badge/Lua-5.4-000080)](MA3RestAPI.lua) [![License: MIT](https://img.shields.io/github/license/garethnunns/ma3-rest-api)](LICENSE)

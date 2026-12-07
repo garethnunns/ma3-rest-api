@@ -1218,7 +1218,7 @@ end
 
 -- Logo ---------------------------------------------------------------------
 
--- logo:begin (scripts/embed_logo.py writes this from logo.png)
+-- logo:begin (scripts/embed_logo.py writes this from assets/logo.png)
 local LOGO_PNG_HEX = table.concat({
     '89504e470d0a1a0a0000000d4948445200000080000000800806000000c33e61cb0000100049444154789cec7d6bb0655979',
     'd0b7d6defb3c6edfdbb7a71f33d3d040333509305d4e282698202134a59522525892082935549912099a4a7824a251c2cc50',
