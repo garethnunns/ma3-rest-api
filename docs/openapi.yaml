@@ -35,6 +35,7 @@ servers:
         description: The port set in the plugin's window
 tags:
   - name: Info
+    description: Which plugin answered, and what it allows.
   - name: Show
     description: Anything in the show, by path. Every object's `href` is one of these.
   - name: Playback
@@ -48,6 +49,7 @@ tags:
   - name: Objects
     description: Any object by its address or a dotted path from the root. `/show` is usually easier.
   - name: Commands
+    description: Anything typed on the command line. Needs creating, updating and deleting all allowed.
 
 paths:
   /info:
@@ -74,6 +76,7 @@ paths:
         - $ref: '#/components/parameters/only'
         - $ref: '#/components/parameters/limit'
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: ShowData and its children
           content:
@@ -99,6 +102,7 @@ paths:
         - $ref: '#/components/parameters/only'
         - $ref: '#/components/parameters/limit'
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The object and its children
           content:
@@ -166,6 +170,7 @@ paths:
           description: '`1` lists only those running.'
           schema: { type: string, enum: ['1', 'true'] }
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The sequences
           content:
@@ -184,6 +189,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The sequence
           content:
@@ -196,6 +202,7 @@ paths:
       operationId: getPlayback
       summary: What's playing
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The running sequences, the selected sequence and the page in use
           content:
@@ -207,6 +214,7 @@ paths:
       operationId: listPages
       summary: Every executor page
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The pages
           content:
@@ -230,6 +238,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The page
           content:
@@ -249,6 +258,7 @@ paths:
       operationId: getMasters
       summary: The masters, by pool
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: Each pool of masters, named in lower case
           content:
@@ -267,6 +277,7 @@ paths:
       summary: Every timecode, with its tracks
       description: Tracks only count their events; ask for a track's events with `/timecodes/{no}/tracks/{key}/events`.
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The timecodes
           content:
@@ -288,6 +299,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The timecode
           content:
@@ -308,6 +320,7 @@ paths:
           schema: { type: string, pattern: '^\d+\.\d+$' }
           example: '1.2'
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The events
           content:
@@ -321,6 +334,7 @@ paths:
       operationId: listAppearances
       summary: Every appearance, with its colours
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The appearances
           content:
@@ -337,6 +351,7 @@ paths:
       operationId: listMacros
       summary: Every macro
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The macros
           content:
@@ -360,6 +375,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The macro
           content:
@@ -379,6 +395,7 @@ paths:
       operationId: listGroups
       summary: Every group
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The groups
           content:
@@ -395,6 +412,7 @@ paths:
       operationId: listPresetPools
       summary: Every preset pool
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The preset pools (Dimmer, Position, Color and so on)
           content:
@@ -423,6 +441,7 @@ paths:
           schema: { type: string }
           example: Color
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The pool
           content:
@@ -442,6 +461,7 @@ paths:
       operationId: listTimers
       summary: Every timer
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The timers
           content:
@@ -465,6 +485,7 @@ paths:
           description: '`1` leaves out what isn''t patched.'
           schema: { type: string, enum: ['1', 'true'] }
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The fixtures
           content:
@@ -481,6 +502,7 @@ paths:
       operationId: listFixtureTypes
       summary: Every fixture type, with its modes
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The fixture types
           content:
@@ -506,6 +528,7 @@ paths:
           description: The mode's number.
           schema: { type: integer }
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The pixels
           content:
@@ -533,6 +556,7 @@ paths:
         - $ref: '#/components/parameters/only'
         - $ref: '#/components/parameters/limit'
       responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
           description: The object and its children
           content:
@@ -711,7 +735,7 @@ components:
       type: object
       properties:
         name: { type: string, example: MA3 REST API }
-        version: { type: string, description: The plugin's version., example: 0.1.1 }
+        version: { type: string, description: 'The plugin''s version., example: 0.1.1' }
         api: { type: integer, example: 1 }
         grandMA3: { type: string, example: 2.5.1.0 }
         show: { type: string, description: The show file's name. }
@@ -730,8 +754,8 @@ components:
         class: { type: string, example: Cue }
         name: { type: string }
         no: { type: integer }
-        addr: { type: string, description: Its address, for `/object?addr=`., example: 14.14.1.7.646.3000 }
-        path: { type: string, description: Its path by names, from the root. }
+        addr: { type: string, description: 'Its address, for `/object?addr=`., example: 14.14.1.7.646.3000' }
+        path: { type: string, description: 'Its path by names, from the root.' }
         href: { $ref: '#/components/schemas/Href' }
         childCount: { type: integer }
         properties:
@@ -781,10 +805,10 @@ components:
         name: { type: string }
         addr: { type: string }
         href: { $ref: '#/components/schemas/Href' }
-        cueCount: { type: integer, description: Its cues, not counting OffCue and CueZero. }
+        cueCount: { type: integer, description: 'Its cues, not counting OffCue and CueZero.' }
         running: { type: boolean }
         currentCue: { $ref: '#/components/schemas/CueSummary' }
-        fader: { type: number, description: Its master level, 0 to 100. }
+        fader: { type: number, description: 'Its master level, 0 to 100.' }
 
     SequenceWithCues:
       allOf:
@@ -867,8 +891,8 @@ components:
         object: { $ref: '#/components/schemas/Ref' }
         running: { type: boolean, description: Whether its sequence is running; left out if it doesn't run one. }
         fader: { type: number, description: 0 to 100. }
-        key: { type: string, description: What its key does., example: Go+ }
-        faderFunction: { type: string, description: What its fader does., example: Master }
+        key: { type: string, description: 'What its key does., example: Go+' }
+        faderFunction: { type: string, description: 'What its fader does., example: Master' }
 
     Master:
       type: object
@@ -897,7 +921,7 @@ components:
         name: { type: string }
         target: { $ref: '#/components/schemas/Ref' }
         eventCount: { type: integer }
-        cueCount: { type: integer, description: The cues of the sequence it drives, if it drives one. }
+        cueCount: { type: integer, description: 'The cues of the sequence it drives, if it drives one.' }
 
     TrackEvents:
       type: object
@@ -912,7 +936,7 @@ components:
       type: object
       properties:
         timeSeconds: { type: number, description: From the timecode's start. }
-        token: { type: string, description: What it fires., example: Go+ }
+        token: { type: string, description: 'What it fires., example: Go+' }
         cue: { $ref: '#/components/schemas/CueSummary' }
 
     Colour:
