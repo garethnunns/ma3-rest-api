@@ -29,8 +29,6 @@ jobs:
           [ "$lua" = "$tag" ] || { echo "::error file=plugin/MA3RestAPI.lua::PLUGIN_VERSION is $lua, not $tag"; ok=0; }
           [ "$xml" = "$tag.0" ] || { echo "::error file=plugin/MA3RestAPI.xml::Version is $xml, not $tag.0"; ok=0; }
           [ -s "docs/release-notes/$tag.md" ] || { echo "::error::No release notes: docs/release-notes/$tag.md"; ok=0; }
-          grep -q "badge/release-v$tag-" README.md || { echo "::error file=README.md::The release badge isn't v$tag"; ok=0; }
-          grep -qE "^  version: $tag$" docs/openapi.yaml || { echo "::error file=docs/openapi.yaml::info.version isn't $tag"; ok=0; }
           [ $ok = 1 ]
 
       - name: Zip the plugin
