@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GMA3 DataVersion="2.0.0.0">
+  <UserPlugin Name="MA3 REST API" Author="Generative Noise" Version="0.1.0.0">
+    <ComponentLua Name="MA3RestAPI" FileName="MA3RestAPI.lua"/>
+  </UserPlugin>
+</GMA3>

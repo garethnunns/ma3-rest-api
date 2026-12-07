@@ -1,0 +1,50 @@
+# MA3 REST API
+
+A grandMA3 plugin that serves the show over plain HTTP, so other programs can read it and, once allowed, change it. grandMA3 has no network API for its show data (OSC takes commands in, and the web remote is a picture of the screen); this plugin answers from inside MA.
+
+- **Reading is allowed** unless turned off. **Creating, changing and deleting are each off** until allowed on the console. A command line needs all three.
+- Plain HTTP and JSON, with CORS open, so a web page can ask it as well as a script.
+- Tested on grandMA3 onPC 2.5.1.
+
+## Installing
+
+1. Copy `MA3RestAPI.lua` and `MA3RestAPI.xml` into grandMA3's plugin library:
+   - onPC on Windows: `C:\ProgramData\MALightingTechnology\gma3_library\datapools\plugins`
+   - onPC on macOS: `~/MALightingTechnology/gma3_library/datapools/plugins`
+   - A console: `grandMA3/gma3_library/datapools/plugins` on a USB stick
+2. In grandMA3, edit an empty Plugins pool item, choose Import and pick **MA3 REST API** (or `Import Plugin <no> /File "MA3RestAPI.xml"`).
+3. Tap it. Its window starts and stops it, sets its port (8089 unless changed) and what it allows. It has to be started again after loading a show or restarting grandMA3.
+
+`Plugin "MA3 REST API" "start"` and `"stop"` do the same without the window, and `Plugin "MA3 REST API" "8090"` starts it on another port. The port and what it allows are kept in the show's global variables (`MA3RestAPI_*`).
+
+The first time it starts in a show it adds its logo: an Image and an Appearance named MA3 REST API, put on its pool item.
+
+## Routes
+
+Everything is under `/api/v1`. Errors come back as `{"error": "..."}` with a status: 400 for a request it can't read, 403 for what isn't allowed, 404 for what isn't there.
+
+| Route | Needs | What it answers |
+|---|---|---|
+| `GET /info` | - | `name`, `version` (the plugin's), `api` (1), `grandMA3` (its version), `show`, and `allowed`: `read`, `create`, `update`, `delete`. Ask this first: a client checks `version` against the least it needs |
+| `GET /object` | read | Any object of the show and its children: `class`, `name`, `no`, `addr`, `path`, `childCount`, `properties` (each as grandMA3 shows it), and `children` to the `depth` asked for (1 unless given, 10 at most). Find it by `path`, names or numbers from the root split by dots (`Patch.FixtureTypes.2`, `ShowData.DataPools.1.Sequences`; a number is a child's place from 1), or by `addr`, as an earlier answer gave it. `props=0` leaves the properties out, `only=NAME,FID` gives just those, and `limit` is the most children of one object listed (2000) |
+| `GET /patch` | read | Every fixture of every stage, however it is grouped: `fid`, `cid`, `name`, `guid` (as MVR has it), `fixtureType` and `mode` (each with `no`, `name`, `addr`), `patch` (`universe`, `address`), `breaks`, `position` (metres), `rotation` (degrees), `stage`, `layer`, `subfixtures`. `patched=1` leaves out what isn't patched |
+| `GET /fixturetypes` | read | Every fixture type with its modes |
+| `GET /fixturetypes/<no>/modes/<no>/pixels` | read | Where a mode's pixels are: for each geometry with colour channels on it (each use of one through a geometry reference is a pixel of its own), the offsets of its `r`, `g`, `b` (and `w`, `a`) channels from 1, `rFine` and so on for 16 bit, its `grid` place and `position`. With the mode's `footprint` and `bits` |
+| `PATCH /object` | update | Sets the body's `properties` (`{"properties": {"Name": "Wash 1"}}`) on the object found as `GET /object` finds it, and answers it |
+| `POST /object/children` | create | Adds a child to the object, with the body's `properties` set on it |
+| `DELETE /object` | delete | Deletes the object |
+| `POST /command` | create, update and delete | Runs `{"command": "..."}` as typed on the command line |
+
+Each request is answered on grandMA3's own thread, between its frames, so keep them small: the whole patch of a show of 640 fixtures took 0.66 s to answer, and the console stands still for that long.
+
+## Tests
+
+`lua5.4 tests/harness.lua` runs the plugin outside grandMA3, against a small stand-in for a show, and checks each route.
+
+## Changing the logo
+
+Change `logo.svg`, render it to a 128 pixel `logo.png`, then `python3 scripts/embed_logo.py` writes it into the plugin.
+
+## Licence
+
+MIT: see [LICENSE](LICENSE).
