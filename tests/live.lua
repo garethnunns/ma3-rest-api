@@ -2,10 +2,13 @@
 -- has the shape it should, and how long it took. For trying a new version
 -- of grandMA3: start the plugin in any show, then
 --
---   lua5.4 tests/live.lua [http://127.0.0.1:8089]
+--   lua5.4 tests/live.lua [http://127.0.0.1:8089] [--playback]
 --
 -- It only reads. A change is only asked for when it isn't allowed, to check
--- it's refused: nothing in the show changes. Numbers for the routes that
+-- it's refused: nothing in the show changes. With --playback, and only in
+-- a throwaway show with everything allowed, it also stores a sequence, an
+-- executor page, a timer, a macro and a timecode, all numbered 9001, plays
+-- each through its routes, checks what changed, and deletes them. Numbers for the routes that
 -- read one thing are taken from the show's own lists, and a route whose
 -- list is empty in this show is skipped, and says so.
 --
@@ -14,7 +17,9 @@
 
 -- 127.0.0.1 rather than localhost: on Windows, curl tries localhost's IPv6
 -- address first, and every answer looks 200 ms slower.
-local base = (arg[1] or 'http://127.0.0.1:8089'):gsub('/+$', '') .. '/api/v1'
+local url, playbackToo = 'http://127.0.0.1:8089', false
+for _, a in ipairs(arg) do if a == '--playback' then playbackToo = true else url = a end end
+local base = url:gsub('/+$', '') .. '/api/v1'
 -- The README's yardstick: the whole patch of 640 fixtures in 0.66 s.
 local SLOW_MS = 660
 
@@ -28,11 +33,21 @@ local function report(ok, name, detail)
   if ok then print('ok   ' .. name) else failures = failures + 1; print('FAIL ' .. name .. (detail and (': ' .. detail) or '')) end
 end
 
-local function request(method, path)
-  local command = string.format('curl -s -m 60 -X %s -w "\\n%%{http_code} %%{time_total}" "%s%s"', method, base, path)
+-- A body is sent as JSON, from a file, as shells quote differently.
+local function request(method, path, body)
+  local data = ''
+  local file
+  if body ~= nil then
+    -- os.tmpname is the drive's root on Windows, which can't be written.
+    file = (os.getenv('TEMP') or os.getenv('TMPDIR') or '/tmp') .. '/ma3restapi-' .. os.time() .. '-' .. math.random(1000000) .. '.json'
+    local out = assert(io.open(file, 'wb')); out:write(MA3RestAPITest.encode(body)); out:close()
+    data = string.format(' -H "Content-Type: application/json" --data-binary "@%s"', file)
+  end
+  local command = string.format('curl -s -m 60 -X %s%s -w "\\n%%{http_code} %%{time_total}" "%s%s"', method, data, base, path)
   local pipe = assert(io.popen(command))
   local out = pipe:read('a')
   pipe:close()
+  if file then os.remove(file) end
   local body, status, seconds = out:match('^(.*)\n(%d+) ([%d%.]+)%s*$')
   if not status then return 0, nil, 0 end
   local ok, decoded = pcall(decode, body)
@@ -194,6 +209,118 @@ expect('GET', '/nothing', 404)
 expect('GET', '/sequences/99999', 404)
 if not info.allowed.update then expect('PATCH', '/show/DataPool', 403) else skip('PATCH refused: updating is allowed') end
 if not info.allowed.playback then expect('POST', '/macros/1/go', 403) else skip('POST refused: playback is allowed') end
+
+-- Playback, with --playback only: in a throwaway show, as it stores test
+-- objects (cues storing whatever's in the programmer) and runs them.
+if playbackToo then
+  print('')
+  local allowed = info.allowed
+  if not (allowed.create and allowed.update and allowed.delete and allowed.playback) then
+    report(false, '--playback', 'needs creating, updating, deleting and playback allowed in the plugin\'s window')
+  else
+    local N = 9001
+    local function free(path, key)
+      local _, list = request('GET', path)
+      for _, item in ipairs(list and list[key] or {}) do if item.no == N then return false end end
+      return true
+    end
+    local clear = free('/sequences', 'sequences') and free('/timers', 'timers') and free('/macros', 'macros')
+      and free('/timecodes', 'timecodes') and free('/pages', 'pages')
+    if not clear then
+      report(false, '--playback', 'something in this show is already number ' .. N .. ': it uses that number in each pool')
+    else
+      local function command(text)
+        local status, body = request('POST', '/command', { command = text })
+        if status ~= 200 or not body.ok then report(false, 'set up: ' .. text, 'answered ' .. status) end
+      end
+      for _, text in ipairs({
+        'Store Sequence 9001 Cue 1 /NoConfirm', 'Store Sequence 9001 Cue 2 /NoConfirm', 'Store Sequence 9001 Cue 3 /NoConfirm',
+        'Label Sequence 9001 "MA3 REST API test"', 'Store Timer 9001 /NoConfirm', 'Store Macro 9001 /NoConfirm',
+        'Store Timecode 9001 /NoConfirm', 'Store Page 9001 /NoConfirm', 'Assign Sequence 9001 At Page 9001.101',
+      }) do command(text) end
+      request('PATCH', '/show/DataPool/Timecodes/9001', { properties = { Duration = '1m' } })
+
+      -- grandMA3 acts once a request is answered, so what changed is read
+      -- in the requests after, a few times over until it shows.
+      local function eventually(path, test)
+        local body
+        for _ = 1, 10 do
+          local status
+          status, body = request('GET', path)
+          if status == 200 and test(body) then return true end
+        end
+        return false, body
+      end
+      local function near(a, b) return type(a) == 'number' and math.abs(a - b) < 0.5 end
+      local function sequence() local _, b = request('GET', '/sequences'); for _, s in ipairs(b and b.sequences or {}) do if s.no == N then return s end end end
+      local function act(path, body, label, path2, test)
+        local status, answer = request('POST', path, body)
+        if status ~= 200 then report(false, 'POST ' .. path .. (label and (' ' .. label) or ''), 'answered ' .. status .. ' ' .. tostring(answer and answer.error)); return end
+        if not path2 then report(true, 'POST ' .. path .. (label and (' ' .. label) or '')); return end
+        local ok, seen = eventually(path2, test)
+        report(ok, 'POST ' .. path .. (label and (' ' .. label) or ''), 'GET ' .. path2 .. ' never showed it')
+      end
+      local function seqIs(running, cue)
+        return function(b)
+          for _, s in ipairs(b.sequences or {}) do
+            if s.no == N then return s.running == running and (cue == nil or (s.currentCue and s.currentCue.number == cue)) end
+          end
+        end
+      end
+      local function seqFader(value) return function(b) for _, s in ipairs(b.sequences or {}) do if s.no == N then return near(s.fader, value) end end end end
+
+      act('/sequences/9001/off', nil, nil, '/sequences', seqIs(false))
+      act('/sequences/9001/go', nil, nil, '/sequences', seqIs(true, 1))
+      act('/sequences/9001/go', nil, 'again', '/sequences', seqIs(true, 2))
+      act('/sequences/9001/goback', nil, nil, '/sequences', seqIs(true, 1))
+      act('/sequences/9001/goto', { cue = 3 }, nil, '/sequences', seqIs(true, 3))
+      act('/sequences/9001/pause')
+      act('/sequences/9001/off', nil, 'after pause', '/sequences', seqIs(false))
+      act('/sequences/9001/fader', { value = 50 }, nil, '/sequences', seqFader(50))
+      act('/sequences/9001/fader', { value = 30, fader = 'rate' }, '(rate)', '/sequences', seqFader(50))
+      act('/sequences/9001/fader', { value = 100 }, 'back', '/sequences', seqFader(100))
+
+      local function execIs(running, fader)
+        return function(b)
+          for _, e in ipairs(b.executors or {}) do
+            if e.no == 101 then return (running == nil or e.running == running) and (fader == nil or near(e.fader, fader)) end
+          end
+        end
+      end
+      act('/pages/9001/executors/101/go', nil, nil, '/pages/9001', execIs(true))
+      act('/pages/9001/executors/101/fader', { value = 40 }, nil, '/pages/9001', execIs(nil, 40))
+      act('/pages/9001/executors/101/fader', { value = 100 }, 'back', '/pages/9001', execIs(nil, 100))
+      act('/pages/9001/executors/101/off', nil, nil, '/pages/9001', execIs(false))
+      act('/pages/9001/executors/101/press', nil, nil, '/pages/9001', execIs(true))
+      act('/pages/9001/executors/101/release')
+      act('/pages/9001/executors/101/off', nil, 'after the key', '/pages/9001', execIs(false))
+
+      local _, masters = request('GET', '/masters')
+      local grand = masters and masters.grand and masters.grand[1]
+      if grand then
+        local function grandIs(value) return function(b) return b.grand and near(b.grand[1].value, value) end end
+        act('/masters/grand/' .. grand.no .. '/fader', { value = 90 }, nil, '/masters', grandIs(90))
+        act('/masters/grand/' .. grand.no .. '/fader', { value = grand.value }, 'back', '/masters', grandIs(grand.value))
+      else skip('POST /masters/grand/<no>/fader: no grand master') end
+
+      local function timerIs(test) return function(b) for _, t in ipairs(b.timers or {}) do if t.no == N then return test(t) end end end end
+      act('/timers/9001/go', nil, nil, '/timers', timerIs(function(t) return t.elapsed ~= '0.00' end))
+      act('/timers/9001/pause')
+      act('/timers/9001/off', nil, nil, '/timers', timerIs(function(t) return t.elapsed == '0.00' end))
+
+      act('/timecodes/9001/go')
+      act('/timecodes/9001/goto', { seconds = 12.5 }, nil, '/timecodes/9001', function(b) return near(b.cursorSeconds, 12.5) end)
+      act('/timecodes/9001/pause')
+      act('/timecodes/9001/off')
+      act('/macros/9001/go')
+
+      for _, text in ipairs({ 'Delete Page 9001 /NoConfirm', 'Delete Sequence 9001 /NoConfirm', 'Delete Timer 9001 /NoConfirm',
+        'Delete Macro 9001 /NoConfirm', 'Delete Timecode 9001 /NoConfirm' }) do command(text) end
+      report(free('/sequences', 'sequences') and free('/pages', 'pages') and free('/timers', 'timers') and free('/macros', 'macros')
+        and free('/timecodes', 'timecodes'), 'the test objects are deleted')
+    end
+  end
+end
 
 print('')
 for _, line in ipairs(slow) do print('slow ' .. line) end

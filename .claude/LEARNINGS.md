@@ -34,6 +34,12 @@ Seen on grandMA3 onPC 2.5.1 unless it says otherwise; every route answered the s
 - `SelectedSequence()` and `CurrentExecPage()` are the selected sequence and the executor page in use.
 - `object:ToAddr()` is its command-line address: `Sequence 7`, `Page 30.101`, `Macro 1`, `Timecode 1`, `Timer 1`, `Master 2.1` (the grand master). A cue's is `Sequence 1.1000`, its `no`, so a cue is addressed by hand: `Sequence 1 Cue 1`.
 - `GetFader({token = ...})` and `SetFader({value, token, faderEnabled})` take `FaderMaster`, `FaderX`, `FaderTemp`, `FaderRate`, `FaderSpeed`, `FaderCrossFade`; an unknown token is read as the master, without an error. Masters answer `GetFader` too.
+- `Cmd` answers `OK` on 2.5.1.1 (not `Ok`), `Failed` for a `Go+` past the last cue, and `Object not found` for what isn't there.
+- What a command or `SetFader` does shows only once the Lua that ran it hands control back to grandMA3: read straight after, in the same request, a sequence is still where it was and a fader still says its old value.
+- `Go+`, `Go-`, `Goto Sequence 7 Cue 3`, `Pause` and `Off` on a sequence, `Go+ Page 1.101` and `Off Page 1.101` on an executor, all do what they say. `Off` puts its rate fader back to 50. Storing a cue starts the sequence running.
+- `SetFader` without a token sets the master; an executor's fader is its sequence's master. What it reads back is a float a little under what was set (`59.999996`).
+- An executor's key: `KeyPress` is its function (`Top`, `Go+`, `Flash`), `KeyUnpress` what it does on release, and with `KeyUseCustomCommand` `Yes`, `KeyCommand` is run instead: read back with the executor in it already (`Goto Cue 3` reads `Goto Page 9001.101 Cue 3`), as `KeyAddExecutor` is `Yes`. On the command line, `Flash`, `Temp` and `Black` take `On` and `Off` (`Flash Page 1.101` alone latches it on), and `Swop` is `Swap` (`Swop On` isn't found). `Select Page 1.101` makes it the selected sequence.
+- A timer: `Go+` starts it, `Pause` holds it, `Off` resets it to `0.00`. `HasActivePlayback()` answers nothing at all on one.
 - A page's children are its `Executor`s, numbered as on the console (101 and up), each with the `Object` assigned to it and `GetFader({})`.
 
 ## Timecodes
@@ -42,6 +48,7 @@ Seen on grandMA3 onPC 2.5.1 unless it says otherwise; every route answered the s
 - An event's `time` is seconds from the timecode's start; its `name` is what it fires (`Go+`, `Off`), and its `CueDestination` the cue, as an object. Events aren't always in time order.
 - `RawOffsetTCSlot` is the offset in ticks, 2^24 a second. `Duration` can be nonsense (`57595d15h36m12:00`).
 - `SelectedTimecode()` is the timecode selected by the user running the plugin.
+- `Cursor` is where a timecode is, as it shows it (`4m14:28`: minutes, seconds and frames at its readout's rate; `12:15` is 12.5 s at 30 fps), with or without the display role. Setting it to seconds (`'12.5'`) moves it, playing or not; `Goto Timecode 1 Time 20` answers `OK` but doesn't. `Go+` and `Off` start and stop one (its `HasActivePlayback()`), but an empty one has no length, so its cursor can't move until it has a `Duration`.
 
 ## Other pools
 

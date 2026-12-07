@@ -51,6 +51,8 @@ lua5.4 tests/live.lua [http://127.0.0.1:8089]
 
 With the plugin imported and started in grandMA3, in any show, this asks it every route over HTTP: run it on each new version of grandMA3 to see nothing has changed under the plugin. It checks each answer has the fields it should, of the right kinds, and names any route slower than the README's yardstick (0.66 s). Numbers for the routes that read one thing come from the show's own lists, so it works with any show; what the show hasn't got is skipped and says so. It only reads, and asks for a change only when that isn't allowed, to see it refused, so the show is left as it was. It needs curl.
 
+`--playback` also tries every route that plays something, and checks what changed through the routes that read. Run it only in a throwaway show, with everything allowed in the plugin's window: it stores a sequence (its cues storing whatever's in the programmer), an executor page, a timer, a macro and a timecode, all numbered 9001, plays each, and deletes them. It moves the grand master and puts it back.
+
 A new route goes in it as well as in the harness.
 
 ## Changing the logo

@@ -161,7 +161,7 @@ local track = obj('Track', { NAME = 'Song - Sequence', NO = 1, TARGET = running 
     }),
   }),
 }, { target = running })
-local timecode = obj('Timecode', { NAME = 'Song', NO = 5, RAWOFFSETTCSLOT = 16777216 * 10, FRAMEREADOUT = 'S1<30 fps>' }, {
+local timecode = obj('Timecode', { NAME = 'Song', NO = 5, RAWOFFSETTCSLOT = 16777216 * 10, FRAMEREADOUT = 'S1<30 fps>', CURSOR = '1m2:15' }, {
   obj('TrackGroup', { NAME = 'TRACK', NO = 1 }, { obj('MarkerTrack', { NAME = 'Marker', NO = 0 }), track }),
 })
 local timecodesPool = obj('Timecodes', { NAME = 'Timecodes', NO = 15 }, { timecode })
@@ -203,7 +203,8 @@ function SetVar(store, name, value) store[name] = value end
 function Printf() end
 function ErrPrintf() end
 local commands = {}
-function Cmd(command) commands[#commands + 1] = command; return 'Ok' end
+-- grandMA3 2.5.1.1 answers OK.
+function Cmd(command) commands[#commands + 1] = command; return 'OK' end
 
 MA3RestAPITest = {}
 local Main = assert(loadfile(arg[1] or 'plugin/MA3RestAPI.lua'))('MA3 REST API', nil, nil, nil)
@@ -326,6 +327,7 @@ check('playback names the selected sequence and page', body.selectedSequence and
 status, body = T.answer('GET', '/api/v1/timecodes')
 local tc = body.timecodes and body.timecodes[1] or {}
 check('timecodes lists them, with the one selected', status == 200 and body.selectedTimecode == 5 and tc.no == 5 and tc.name == 'Song', json(body))
+check('a timecode says where its cursor is', tc.cursor == '1m2:15' and tc.cursorSeconds == 62.5, json(tc))
 check('a timecode\'s offset in seconds', tc.offsetSeconds == 10 and tc.frameReadout == 'S1<30 fps>', json(tc))
 local tracks = tc.tracks or {}
 check('a timecode\'s tracks, keyed by group and track', #tracks == 2 and tracks[1].key == '1.1' and tracks[2].key == '1.2' and tracks[1].target == nil, json(tracks))
@@ -444,16 +446,46 @@ status = T.answer('POST', '/api/v1/sequences/12/fader', '{"value":101}')
 check('a fader past 100 is 400', status == 400)
 status, body = T.answer('POST', '/api/v1/pages/1/executors/101/off')
 check('an executor', status == 200 and commands[#commands] == 'Off Page 1.101', json(body))
+status, body = T.answer('POST', '/api/v1/pages/1/executors/101/press')
+check('pressing a key runs its function', status == 200 and commands[#commands] == 'Go+ Page 1.101', json(body))
+local before = #commands
+status, body = T.answer('POST', '/api/v1/pages/1/executors/101/release')
+check('releasing a Go+ key does nothing', status == 200 and #commands == before and body.command == nil, json(body))
+executor.KEYPRESS = 'Swop'
+T.answer('POST', '/api/v1/pages/1/executors/101/press'); T.answer('POST', '/api/v1/pages/1/executors/101/release')
+check('a held key is on while pressed (Swop is Swap)', commands[#commands - 1] == 'Swap On Page 1.101' and commands[#commands] == 'Swap Off Page 1.101')
+executor.KEYPRESS = 'Top'; executor.KEYUNPRESS = 'Off'
+T.answer('POST', '/api/v1/pages/1/executors/101/release')
+check('a key set to do something on release does it', commands[#commands] == 'Off Page 1.101')
+executor.KEYUSECUSTOMCOMMAND = 'Yes'; executor.KEYCOMMAND = 'Goto Page 1.101 Cue 3'
+T.answer('POST', '/api/v1/pages/1/executors/101/press')
+check('a custom key command runs as read', commands[#commands] == 'Goto Page 1.101 Cue 3')
+executor.KEYUSECUSTOMCOMMAND = 'No'; executor.KEYPRESS = 'Goto'
+status = T.answer('POST', '/api/v1/pages/1/executors/101/press')
+check('a Goto key, which asks for a cue, is 400', status == 400)
+executor.KEYPRESS = 'Go+'; executor.KEYUNPRESS = ''
 status, body = T.answer('POST', '/api/v1/pages/1/executors/101/fader', '{"value":25}')
 check('an executor fader', status == 200 and executor._fader == 25, json(body))
 status = T.answer('POST', '/api/v1/pages/1/executors/102/go')
 check('a missing executor is 404', status == 404)
 status, body = T.answer('POST', '/api/v1/masters/grand/1/fader', '{"value":50}')
 check('the grand master', status == 200 and grandMaster._fader == 50, json(body))
+grandMaster._fader = 89.999997
+status, body = T.answer('GET', '/api/v1/masters')
+check('a master reads its fader, to hundredths, not the truncated NormedValue', status == 200 and body.grand[1].value == 90, json(body))
+rawset(running, '_running', false)
+status, body = T.answer('GET', '/api/v1/pages/1')
+check('a stopped executor says it is not running', status == 200 and body.executors[1].running == false, json(body))
+rawset(running, '_running', true)
 status = T.answer('POST', '/api/v1/masters/grand/1/fader', '{"value":50,"fader":"rate"}')
 check('a master has only its master fader', status == 400)
 status = T.answer('POST', '/api/v1/masters/loud/1/fader', '{"value":50}')
 check('missing masters are 404', status == 404)
+status, body = T.answer('POST', '/api/v1/timecodes/5/goto', '{"seconds":12.5}')
+check('a timecode goes to a time', status == 200 and body.seconds == 12.5 and timecode.CURSOR == '12.500', json(body))
+status = T.answer('POST', '/api/v1/timecodes/5/goto', '{"seconds":-1}')
+check('a time before its start is 400', status == 400)
+timecode.CURSOR = '1m2:15'
 T.answer('POST', '/api/v1/timecodes/5/go')
 check('a timecode', commands[#commands] == 'Go+ Timecode 5')
 T.answer('POST', '/api/v1/timers/25/pause')

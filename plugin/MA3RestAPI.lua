@@ -786,6 +786,14 @@ local function call(object, method, ...)
     return nil
 end
 
+-- A fader's level, 0 to 100, to hundredths: grandMA3 reads back a little
+-- under what was set (59.999996 for 60).
+local function faderLevel(object)
+    local value = tonumber(call(object, 'GetFader', {}))
+    if not value then return nil end
+    return math.floor(value * 100 + 0.5) / 100
+end
+
 -- OffCue (no number) and CueZero (number 0) come first in every sequence:
 -- they are grandMA3's own, not cues anyone wrote. A sequence holds only
 -- cues, so its children's numbers say which they are.
@@ -861,7 +869,7 @@ local function describeSequence(sequence, withCues, sequencesHref)
         cueCount = #cues,
         running = call(sequence, 'HasActivePlayback') and true or false,
         currentCue = cueSummary(prop(sequence, 'CurrentCue'), href),
-        fader = call(sequence, 'GetFader', {}),
+        fader = faderLevel(sequence),
     }
     -- Its settings and cues only for one sequence: grandMA3's Lua is slow
     -- enough that every field of every sequence would hold the console up.
@@ -1082,12 +1090,14 @@ local function describeExecutor(executor, pageNo)
     local object = native(executor, 'Object')
     if not isHandle(object) then object = prop(executor, 'Object') end
     local no = poolNo(executor)
+    local running
+    if isHandle(object) and className(object) == 'Sequence' then running = call(object, 'HasActivePlayback') == true end
     return {
         no = no,
         id = (pageNo and no) and (pageNo .. '.' .. no) or nil,
         object = ref(object),
-        running = isHandle(object) and className(object) == 'Sequence' and (call(object, 'HasActivePlayback') and true or false) or nil,
-        fader = call(executor, 'GetFader', {}),
+        running = running,
+        fader = faderLevel(executor),
         key = displayProp(executor, 'KeyPress'),
         faderFunction = displayProp(executor, 'Fader'),
     }
@@ -1184,7 +1194,8 @@ local function masters()
         local key = (trim(cleanName(prop(pool, 'name'))) or ''):lower()
         if key ~= '' then
             answer[key] = poolList(pool, function(item, master)
-                item.value = numberProp(master, 'NormedValue')
+                -- NormedValue is truncated to a whole number: 89.99 is 89.
+                item.value = faderLevel(master) or numberProp(master, 'NormedValue')
             end)
         end
     end
@@ -1226,6 +1237,20 @@ local function trackEventCount(track)
     return count
 end
 
+-- Where a timecode's cursor is, in seconds, from how it shows it: days,
+-- hours and minutes, then seconds and frames (`4m14:28`, `12:15`), at the
+-- frame rate of its readout (`S1<30 fps>`).
+local function cursorSeconds(text, readout)
+    if type(text) ~= 'string' then return nil end
+    local rest, secs, frames = text:match('^%s*(.-)(%d+):(%d+)%s*$')
+    if not rest then return nil end
+    local total = tonumber(secs)
+    local units = { d = 86400, h = 3600, m = 60 }
+    for amount, unit in rest:gmatch('(%d+)([dhm])') do total = total + tonumber(amount) * units[unit] end
+    local fps = tonumber(tostring(readout or ''):match('(%d+%.?%d*)%s*fps')) or 30
+    return total + tonumber(frames) / fps
+end
+
 local function describeTimecode(timecode, poolHref)
     local item = poolItem(timecode, poolHref)
     local tracks = array()
@@ -1245,6 +1270,8 @@ local function describeTimecode(timecode, poolHref)
     end
     item.offsetSeconds = offsetSeconds(timecode)
     item.frameReadout = displayProp(timecode, 'FrameReadout')
+    item.cursor = displayProp(timecode, 'Cursor')
+    item.cursorSeconds = cursorSeconds(item.cursor, item.frameReadout)
     item.tracks = tracks
     return item
 end
@@ -1346,7 +1373,8 @@ end
 local function runCommand(command)
     local ok, result = pcall(Cmd, command)
     result = tostring(result)
-    if not ok or result ~= 'Ok' then
+    -- grandMA3 2.5 answers `OK`.
+    if not ok or result:upper() ~= 'OK' then
         error({ status = 400, message = command .. ': ' .. result }, 0)
     end
     return { command = command, result = result }
@@ -1372,8 +1400,9 @@ local function setFader(object, body, others)
     end
     local ok, failure = pcall(function() object:SetFader({ value = value, token = token }) end)
     if not ok then error({ status = 400, message = 'Could not set the fader: ' .. tostring(failure) }, 0) end
-    local now = call(object, 'GetFader', { token = token })
-    return { fader = name, value = tonumber(now) or value }
+    -- grandMA3 moves it once the request is answered: read now, it would
+    -- still say where it was.
+    return { fader = name, value = value }
 end
 
 local function sequenceAction(no, action, body)
@@ -1390,10 +1419,51 @@ local function sequenceAction(no, action, body)
     return act(sequence, 'sequence', action)
 end
 
+-- Key functions that act while the key is held: pressed, they're turned
+-- on, released, off. Swop is Swap on the command line.
+local HELD = { Flash = 'Flash', Temp = 'Temp', Swop = 'Swap', Black = 'Black' }
+
+-- Pressing or releasing an executor's key does what it's set to: a custom
+-- command (read back with the executor already in it), or its key function
+-- on the executor.
+local function executorKey(executor, release)
+    local addr = commandAddr(executor)
+    local prefix = release and 'KeyUnpress' or 'Key'
+    if displayProp(executor, prefix .. 'UseCustomCommand') == 'Yes' then
+        local command = trim(displayProp(executor, prefix .. 'Command') or '')
+        if command ~= '' then return runCommand(command) end
+    end
+    local key = trim(displayProp(executor, 'KeyPress') or '')
+    if release then
+        if HELD[key] then return runCommand(HELD[key] .. ' Off ' .. addr) end
+        local unpress = trim(displayProp(executor, 'KeyUnpress') or '')
+        if unpress == '' or unpress == 'None' then return { command = nil, result = 'Nothing to do' } end
+        return runCommand(unpress .. ' ' .. addr)
+    end
+    if key == '' or key == 'None' then error({ status = 400, message = 'Its key does nothing' }, 0) end
+    -- Goto asks which cue: POST .../goto would say.
+    if key == 'Goto' then error({ status = 400, message = 'Its key asks for a cue, which a request can\'t answer' }, 0) end
+    if HELD[key] then return runCommand(HELD[key] .. ' On ' .. addr) end
+    return runCommand(key .. ' ' .. addr)
+end
+
 local function executorAction(pageNo, no, action, body)
     local executor = findIn(findIn(DataPool().Pages, pageNo, 'page'), no, 'executor')
     if action == 'fader' then return setFader(executor, body, true) end
+    if action == 'press' then return executorKey(executor, false) end
+    if action == 'release' then return executorKey(executor, true) end
     return act(executor, 'executor', action)
+end
+
+-- Moves a timecode's cursor, playing or not: {"seconds": 12.5}.
+local function timecodeAction(no, action, body)
+    local timecode = findIn(DataPool().Timecodes, no, 'timecode')
+    if action ~= 'goto' then return act(timecode, 'timecode', action) end
+    local seconds = tonumber(body and body.seconds)
+    if not seconds or seconds < 0 then error({ status = 400, message = 'Send {"seconds": <from its start>}' }, 0) end
+    local ok, failure = pcall(function() timecode:Set('Cursor', string.format('%.3f', seconds)) end)
+    if not ok then error({ status = 400, message = 'Could not move its cursor: ' .. tostring(failure) }, 0) end
+    return { seconds = seconds }
 end
 
 -- A master by its pool (`grand`, as GET /masters has it) and number.
@@ -1507,9 +1577,8 @@ local routes = {
         function(_, body, pageNo, no, action) return executorAction(pageNo, no, action, body) end },
     { 'POST', '^/api/v1/masters/(%a+)/(%d+)/fader$', 'playback',
         function(_, body, which, no) return masterFader(which, no, body) end },
-    { 'POST', '^/api/v1/timecodes/(%d+)/(%a+)$', 'playback', function(_, _, no, action)
-        return act(findIn(DataPool().Timecodes, no, 'timecode'), 'timecode', action)
-    end },
+    { 'POST', '^/api/v1/timecodes/(%d+)/(%a+)$', 'playback',
+        function(_, body, no, action) return timecodeAction(no, action, body) end },
     { 'POST', '^/api/v1/timers/(%d+)/(%a+)$', 'playback', function(_, _, no, action)
         return act(findIn(DataPool().Timers, no, 'timer'), 'timer', action)
     end },

@@ -712,6 +712,52 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /pages/{page}/executors/{executor}/press:
+    post:
+      tags: [Control]
+      operationId: executorPress
+      summary: Press its key
+      description: >-
+        Needs playback allowed. Does what its key is set to: its custom command, as grandMA3 has it, or its key function on the executor (`Go+ Page 1.101`). Flash, Temp, Swop and Black act while held, so they're turned on until released. A key set to Goto is a 400, as it asks for a cue.
+      parameters:
+        - name: page
+          in: path
+          required: true
+          description: The page's number.
+          schema: { type: integer }
+        - name: executor
+          in: path
+          required: true
+          description: The executor's number on the page (101 and up).
+          schema: { type: integer }
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /pages/{page}/executors/{executor}/release:
+    post:
+      tags: [Control]
+      operationId: executorRelease
+      summary: Release its key
+      description: >-
+        Needs playback allowed. Undoes a key that acts while held, or runs what its key is set to do on release. With nothing to do, answers no `command`.
+      parameters:
+        - name: page
+          in: path
+          required: true
+          description: The page's number.
+          schema: { type: integer }
+        - name: executor
+          in: path
+          required: true
+          description: The executor's number on the page (101 and up).
+          schema: { type: integer }
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /pages/{page}/executors/{executor}/fader:
     post:
       tags: [Control]
@@ -777,6 +823,36 @@ paths:
         - $ref: '#/components/parameters/no'
       responses:
         '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /timecodes/{no}/goto:
+    post:
+      tags: [Control]
+      operationId: timecodeGoto
+      summary: Move its cursor to a time
+      description: Needs playback allowed. Playing or not, its cursor moves to that many seconds from its start.
+      parameters:
+        - $ref: '#/components/parameters/no'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seconds]
+              properties:
+                seconds: { type: number, minimum: 0 }
+            example: { seconds: 12.5 }
+      responses:
+        '200':
+          description: Where it was asked to go
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  seconds: { type: number, example: 12.5 }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1311,7 +1387,7 @@ components:
             type: object
             properties:
               fader: { type: string, example: master }
-              value: { type: number, example: 50 }
+              value: { type: number, description: 'The value set: grandMA3 moves it once the request is answered.', example: 50 }
     BadRequest:
       description: A request it can't read, or grandMA3 refused it
       content:
@@ -1529,6 +1605,8 @@ components:
           properties:
             offsetSeconds: { type: number, description: The incoming timecode its time 0 sits at. }
             frameReadout: { type: string, example: S1<30 fps> }
+            cursor: { type: string, description: 'Where its cursor is, as it shows it: minutes, seconds and frames.', example: '4m14:28' }
+            cursorSeconds: { type: number, description: Where its cursor is in seconds. }
             tracks:
               type: array
               items: { $ref: '#/components/schemas/Track' }
