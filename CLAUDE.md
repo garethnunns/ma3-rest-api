@@ -11,7 +11,7 @@ Run `/pull` in full before anything else, unless it has already been run this se
 
 ## Rules
 
-- Nothing changes the show unless it's been allowed. Reading is on unless turned off; creating, updating and deleting are each off until allowed on the console. A route that changes the show checks the permission it needs, and one that can do anything (`POST /command`) needs all three. Never loosen a default.
+- Nothing changes the show unless it's been allowed. Reading is on unless turned off; creating, updating, deleting and playback (going, stopping, faders) are each off until allowed on the console. A route that changes the show checks the permission it needs, and one that can do anything (`POST /command`) needs creating, updating and deleting. Never loosen a default.
 - Each request is answered on grandMA3's own thread, and the console stands still until it's done. Anything that could walk a whole show has a limit, and a change to how much a route reads is timed against a big show in grandMA3 (the README's 640 fixtures in 0.66 s is the yardstick).
 - The API doesn't break. Everything is under `/api/v1`: adding a field or a route is fine, but renaming or removing one, or changing what it means, is a new API version (`API_VERSION`, `/api/v2`) and is talked about first.
 - The version is in two places that stay in step: `PLUGIN_VERSION` in `plugin/MA3RestAPI.lua` (`0.2.0`) and `Version` in `plugin/MA3RestAPI.xml` (`0.2.0.0`). The release workflow refuses a tag they don't match.

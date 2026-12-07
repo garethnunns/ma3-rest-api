@@ -32,6 +32,8 @@ Seen on grandMA3 onPC 2.5.1 unless it says otherwise.
 - A cue's timing, command and note are on its parts, part 0 first. A part's `no` is its part number (0, 10, 15), not its place.
 - `sequence:HasActivePlayback()` says whether it's running, and `sequence.CurrentCue` is its current cue, as an object, whether it's running or not. `sequence:GetFader({})` is its master level, 0 to 100.
 - `SelectedSequence()` and `CurrentExecPage()` are the selected sequence and the executor page in use.
+- `object:ToAddr()` is its command-line address: `Sequence 7`, `Page 30.101`, `Macro 1`, `Timecode 1`, `Timer 1`, `Master 2.1` (the grand master). A cue's is `Sequence 1.1000`, its `no`, so a cue is addressed by hand: `Sequence 1 Cue 1`.
+- `GetFader({token = ...})` and `SetFader({value, token, faderEnabled})` take `FaderMaster`, `FaderX`, `FaderTemp`, `FaderRate`, `FaderSpeed`, `FaderCrossFade`; an unknown token is read as the master, without an error. Masters answer `GetFader` too.
 - A page's children are its `Executor`s, numbered as on the console (101 and up), each with the `Object` assigned to it and `GetFader({})`.
 
 ## Timecodes

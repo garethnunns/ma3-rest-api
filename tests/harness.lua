@@ -107,6 +107,9 @@ local stopped = obj('Sequence', { NAME = 'Sequence 12', NO = 12 }, { obj('Cue', 
 rawset(stopped, '_fader', 100.0)
 function Object:HasActivePlayback() return rawget(self, '_running') or false end
 function Object:GetFader() return rawget(self, '_fader') end
+function Object:SetFader(options) rawset(self, '_fader', options.value); rawset(self, '_token', options.token) end
+-- Its command-line address: `Sequence 7`, or as set (`Page 1.101`).
+function Object:ToAddr() return rawget(self, '_toaddr') or (rawget(self, '_class') .. ' ' .. tostring(self.NO)) end
 -- Pools hold only what is in them: sequence 12 is the second child.
 local sequences = obj('Sequences', { NAME = 'Sequences', NO = 7 }, { running, stopped })
 -- Pools as grandMA3 has them, an object or two in each.
@@ -116,7 +119,9 @@ local mediaPools = obj('MediaPools', { NAME = 'MediaPools', NO = 2 }, { images }
 local appearance = obj('Appearance', { NAME = 'Orange', NO = 5, COLOR = '1.0000000000,0.5000000000,0.0000000000,1.0000000000',
   IMAGERGBA = 'ff8000ff', BACKRGBA = 'None', IMAGEMODE = 'Bar', IMAGE = image })
 local appearancesPool = obj('Appearances', { NAME = 'Appearances', NO = 4 }, { appearance })
-local grand = obj('MasterPoolGrand', { NAME = 'Grand', NO = 2 }, { obj('MasterGrand', { NAME = 'Master', NO = 1, NORMEDVALUE = 75 }) })
+local grandMaster = obj('MasterGrand', { NAME = 'Master', NO = 1, NORMEDVALUE = 75 })
+rawset(grandMaster, '_toaddr', 'Master 2.1')
+local grand = obj('MasterPoolGrand', { NAME = 'Grand', NO = 2 }, { grandMaster })
 local mastersPool = obj('Masters', { NAME = 'Masters', NO = 13 }, { grand })
 
 local macro = obj('Macro', { NAME = 'Song start', NO = 3, APPEARANCE = appearance, NOTE = '' }, {
@@ -130,7 +135,7 @@ local groupsPool = obj('Groups', { NAME = 'Groups', NO = 6 }, { obj('Group', { N
 local colourPresets = obj('Presets', { NAME = 'Color', NO = 4 }, { obj('Preset', { NAME = 'Red', NO = 11 }), obj('Preset', { NAME = 'Blue', NO = 12 }) })
 local presetPoolsPool = obj('PresetPools', { NAME = 'PresetPools', NO = 5 }, { colourPresets })
 local executor = obj('Executor', { NAME = "Executor 101 : Sequence 7 'Song'", NO = 101, OBJECT = running, KEYPRESS = 'Go+', FADER = 'Master' })
-rawset(executor, '_fader', 80.0)
+rawset(executor, '_fader', 80.0); rawset(executor, '_toaddr', 'Page 1.101')
 local page = obj('Page', { NAME = 'Main', NO = 1 }, { executor })
 local pages = obj('Pages', { NAME = 'Pages', NO = 13 }, { page })
 local timersPool = obj('Timers', { NAME = 'Timers', NO = 16 }, {
@@ -194,11 +199,11 @@ MA3RestAPITest = {}
 local Main = assert(loadfile(arg[1] or 'plugin/MA3RestAPI.lua'))('MA3 REST API', nil, nil, nil)
 local T = MA3RestAPITest
 local function json(v) return T.encode(v) end
-T.state.allowed = { read = true, create = false, update = false, delete = false }
+T.state.allowed = { read = true, create = false, update = false, delete = false, playback = false }
 
 local status, body = T.answer('GET', '/api/v1/info')
 check('info answers', status == 200 and body.name == 'MA3 REST API' and body.api == 1, json(body))
-check('info says what is allowed', body.allowed.read == true and body.allowed.delete == false)
+check('info says what is allowed', body.allowed.read == true and body.allowed.delete == false and body.allowed.playback == false)
 
 status, body = T.answer('GET', '/api/v1/patch')
 local f = body.fixtures and body.fixtures[1]
@@ -380,6 +385,58 @@ check('timers, their times as shown', status == 200 and tm.no == 25 and tm.mode 
 
 status, body = T.answer('GET', '/api/v1/masters')
 check('masters by pool, with their values', status == 200 and body.grand and body.grand[1].name == 'Master' and body.grand[1].value == 75, json(body))
+
+-- Playback: off until allowed, then each action is the operator's command.
+status, body = T.answer('POST', '/api/v1/sequences/7/go')
+check('playback is off until allowed', status == 403, json(body))
+T.state.allowed.playback = true
+status, body = T.answer('POST', '/api/v1/sequences/7/go')
+check('a sequence goes', status == 200 and body.command == 'Go+ Sequence 7' and commands[#commands] == 'Go+ Sequence 7', json(body))
+T.answer('POST', '/api/v1/sequences/7/goback'); T.answer('POST', '/api/v1/sequences/7/pause'); T.answer('POST', '/api/v1/sequences/7/off')
+check('a sequence goes back, pauses and stops', commands[#commands - 2] == 'Go- Sequence 7' and commands[#commands - 1] == 'Pause Sequence 7' and commands[#commands] == 'Off Sequence 7')
+status, body = T.answer('POST', '/api/v1/sequences/7/goto', '{"cue":1.5}')
+check('a sequence goes to a cue', status == 200 and commands[#commands] == 'Goto Sequence 7 Cue 1.5', json(body))
+status = T.answer('POST', '/api/v1/sequences/7/goto', '{"cue":4}')
+check('going to a missing cue is 404', status == 404)
+status = T.answer('POST', '/api/v1/sequences/7/goto', '{}')
+check('going to no cue is 400', status == 400)
+status = T.answer('POST', '/api/v1/sequences/7/dance')
+check('an unknown action is 404', status == 404)
+status = T.answer('POST', '/api/v1/sequences/99/go')
+check('a missing sequence is 404', status == 404)
+status, body = T.answer('POST', '/api/v1/sequences/12/fader', '{"value":40}')
+check('a sequence master fader', status == 200 and body.value == 40 and body.fader == 'master' and stopped._token == 'FaderMaster', json(body))
+status, body = T.answer('POST', '/api/v1/sequences/12/fader', '{"value":60,"fader":"rate"}')
+check('another fader by name', status == 200 and stopped._token == 'FaderRate', json(body))
+status = T.answer('POST', '/api/v1/sequences/12/fader', '{"value":60,"fader":"loud"}')
+check('an unknown fader is 400', status == 400)
+status = T.answer('POST', '/api/v1/sequences/12/fader', '{"value":101}')
+check('a fader past 100 is 400', status == 400)
+status, body = T.answer('POST', '/api/v1/pages/1/executors/101/off')
+check('an executor', status == 200 and commands[#commands] == 'Off Page 1.101', json(body))
+status, body = T.answer('POST', '/api/v1/pages/1/executors/101/fader', '{"value":25}')
+check('an executor fader', status == 200 and executor._fader == 25, json(body))
+status = T.answer('POST', '/api/v1/pages/1/executors/102/go')
+check('a missing executor is 404', status == 404)
+status, body = T.answer('POST', '/api/v1/masters/grand/1/fader', '{"value":50}')
+check('the grand master', status == 200 and grandMaster._fader == 50, json(body))
+status = T.answer('POST', '/api/v1/masters/grand/1/fader', '{"value":50,"fader":"rate"}')
+check('a master has only its master fader', status == 400)
+status = T.answer('POST', '/api/v1/masters/loud/1/fader', '{"value":50}')
+check('missing masters are 404', status == 404)
+T.answer('POST', '/api/v1/timecodes/5/go')
+check('a timecode', commands[#commands] == 'Go+ Timecode 5')
+T.answer('POST', '/api/v1/timers/25/pause')
+check('a timer', commands[#commands] == 'Pause Timer 25')
+T.answer('POST', '/api/v1/macros/3/go')
+check('a macro', commands[#commands] == 'Go+ Macro 3')
+status = T.answer('POST', '/api/v1/macros/3/off')
+check('a macro only goes', status == 404)
+local realCmd = Cmd
+Cmd = function() return 'Illegal Command' end
+status, body = T.answer('POST', '/api/v1/macros/3/go')
+check('a command grandMA3 refuses is 400', status == 400 and body.error:find('Illegal Command', 1, true), json(body))
+Cmd = realCmd
 
 status, body = T.answer('PUT', '/api/v1/info')
 check('a method a path has not got is 405', status == 405)

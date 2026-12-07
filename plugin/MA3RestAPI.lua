@@ -7,7 +7,7 @@ local componentHandle = select(4, ...)
 -- grandMA3 has no network API that can read a show's data (OSC takes
 -- commands in, the web remote is a picture of the screen), so this plugin
 -- answers HTTP requests from inside MA. Reading is allowed unless turned
--- off; creating, updating and deleting are each off until allowed.
+-- off; creating, updating, deleting and playback are each off until allowed.
 --
 -- Tap the plugin's pool item for its settings: start or stop it, its port,
 -- and what it allows. `Plugin "MA3 REST API" "start"` and `"stop"` do the
@@ -37,8 +37,8 @@ MA3RestAPIState = MA3RestAPIState or { running = false, stop = false, port = nil
 local state = MA3RestAPIState
 
 local VAR_PREFIX = 'MA3RestAPI_'
-local PERMISSIONS = { 'create', 'read', 'update', 'delete' }
-local DEFAULT_ALLOWED = { read = true, create = false, update = false, delete = false }
+local PERMISSIONS = { 'create', 'read', 'update', 'delete', 'playback' }
+local DEFAULT_ALLOWED = { read = true, create = false, update = false, delete = false, playback = false }
 
 
 -- JSON ---------------------------------------------------------------------
@@ -1251,6 +1251,97 @@ local function setProperties(object, values)
 end
 
 
+-- Playback -----------------------------------------------------------------
+--
+-- Going, pausing and stopping sequences, executors, timecodes, timers and
+-- macros, and moving faders: each needs `playback` allowed. Each action is
+-- the command an operator would type, on the object's own command-line
+-- address (`Go+ Sequence 7`, `Off Page 1.101`); faders are set with
+-- SetFader, as grandMA3's object API has it.
+
+-- What each kind of object can be asked to do, as a command.
+local VERBS = {
+    sequence = { go = 'Go+', goback = 'Go-', off = 'Off', pause = 'Pause' },
+    executor = { go = 'Go+', goback = 'Go-', off = 'Off', pause = 'Pause' },
+    timecode = { go = 'Go+', off = 'Off', pause = 'Pause' },
+    timer = { go = 'Go+', off = 'Off', pause = 'Pause' },
+    macro = { go = 'Go+' },
+}
+
+-- The faders a sequence or executor has. grandMA3 reads an unknown token as
+-- the master, so the name is checked here.
+local FADERS = { master = 'FaderMaster', x = 'FaderX', temp = 'FaderTemp', rate = 'FaderRate', speed = 'FaderSpeed', crossfade = 'FaderCrossFade' }
+
+local function commandAddr(object)
+    local ok, addr = pcall(function() return object:ToAddr() end)
+    if ok and type(addr) == 'string' and addr ~= '' then return addr end
+    error({ status = 400, message = 'Could not address ' .. tostring(nativeAddr(object)) .. ' on the command line' }, 0)
+end
+
+local function runCommand(command)
+    local ok, result = pcall(Cmd, command)
+    result = tostring(result)
+    if not ok or result ~= 'Ok' then
+        error({ status = 400, message = command .. ': ' .. result }, 0)
+    end
+    return { command = command, result = result }
+end
+
+local function act(object, kind, action)
+    local verb = VERBS[kind][action]
+    if not verb then error({ status = 404, message = 'A ' .. kind .. ' can\'t ' .. tostring(action) }, 0) end
+    return runCommand(verb .. ' ' .. commandAddr(object))
+end
+
+-- {"value": 0 to 100, "fader": "master"}; the fader is the master unless
+-- given, and only a sequence or executor has the others.
+local function setFader(object, body, others)
+    local value = tonumber(body and body.value)
+    if not value or value < 0 or value > 100 then
+        error({ status = 400, message = 'Send {"value": 0 to 100}' }, 0)
+    end
+    local name = tostring(body.fader or 'master'):lower()
+    local token = FADERS[name]
+    if not token or (name ~= 'master' and not others) then
+        error({ status = 400, message = 'No fader ' .. tostring(body.fader) }, 0)
+    end
+    local ok, failure = pcall(function() object:SetFader({ value = value, token = token }) end)
+    if not ok then error({ status = 400, message = 'Could not set the fader: ' .. tostring(failure) }, 0) end
+    local now = call(object, 'GetFader', { token = token })
+    return { fader = name, value = tonumber(now) or value }
+end
+
+local function sequenceAction(no, action, body)
+    local sequence = findSequence(no)
+    if action == 'fader' then return setFader(sequence, body, true) end
+    if action == 'goto' then
+        local number = tonumber(body and body.cue)
+        if not number then error({ status = 400, message = 'Send {"cue": <number>}' }, 0) end
+        if not childByNumber(sequence, number) then
+            error({ status = 404, message = 'No cue ' .. string.format('%g', number) .. ' in sequence ' .. no }, 0)
+        end
+        return runCommand('Goto ' .. commandAddr(sequence) .. ' Cue ' .. string.format('%g', number))
+    end
+    return act(sequence, 'sequence', action)
+end
+
+local function executorAction(pageNo, no, action, body)
+    local executor = findIn(findIn(DataPool().Pages, pageNo, 'page'), no, 'executor')
+    if action == 'fader' then return setFader(executor, body, true) end
+    return act(executor, 'executor', action)
+end
+
+-- A master by its pool (`grand`, as GET /masters has it) and number.
+local function masterFader(which, no, body)
+    for _, pool in ipairs(children(ShowData().Masters)) do
+        if (trim(cleanName(prop(pool, 'name'))) or ''):lower() == which:lower() then
+            return setFader(findIn(pool, no, which .. ' master'), body, false)
+        end
+    end
+    error({ status = 404, message = 'No masters called ' .. which }, 0)
+end
+
+
 -- Routes -------------------------------------------------------------------
 
 local function info()
@@ -1265,6 +1356,7 @@ local function info()
             create = allowed('create') and true or false,
             update = allowed('update') and true or false,
             delete = allowed('delete') and true or false,
+            playback = allowed('playback') and true or false,
         },
     }
 end
@@ -1331,6 +1423,22 @@ local routes = {
     { 'GET', '^/api/v1/pages/(%d+)$', 'read', function(_, _, no) return page(no) end },
     { 'GET', '^/api/v1/timers$', 'read', function() return timers() end },
     { 'GET', '^/api/v1/masters$', 'read', function() return masters() end },
+    -- Playback: see Playback.
+    { 'POST', '^/api/v1/sequences/([%d%.]+)/(%a+)$', 'playback',
+        function(_, body, no, action) return sequenceAction(no, action, body) end },
+    { 'POST', '^/api/v1/pages/(%d+)/executors/(%d+)/(%a+)$', 'playback',
+        function(_, body, pageNo, no, action) return executorAction(pageNo, no, action, body) end },
+    { 'POST', '^/api/v1/masters/(%a+)/(%d+)/fader$', 'playback',
+        function(_, body, which, no) return masterFader(which, no, body) end },
+    { 'POST', '^/api/v1/timecodes/(%d+)/(%a+)$', 'playback', function(_, _, no, action)
+        return act(findIn(DataPool().Timecodes, no, 'timecode'), 'timecode', action)
+    end },
+    { 'POST', '^/api/v1/timers/(%d+)/(%a+)$', 'playback', function(_, _, no, action)
+        return act(findIn(DataPool().Timers, no, 'timer'), 'timer', action)
+    end },
+    { 'POST', '^/api/v1/macros/(%d+)/(%a+)$', 'playback', function(_, _, no, action)
+        return act(findIn(DataPool().Macros, no, 'macro'), 'macro', action)
+    end },
     -- The show from ShowData down, by names and numbers: see Show paths.
     { 'GET', '^/api/v1/show(/?.*)$', 'read', function(query, _, rest) return readShow(query, rest) end },
     { 'PATCH', '^/api/v1/show(/?.*)$', 'update', function(_, body, rest)
@@ -1507,7 +1615,7 @@ local function saveSettings(allowedNow, port)
     SetVar(GlobalVars(), VAR_PREFIX .. 'port', tostring(port))
 end
 
-local LABELS = { read = 'Allow reading', create = 'Allow creating', update = 'Allow updating', delete = 'Allow deleting' }
+local LABELS = { read = 'Allow reading', create = 'Allow creating', update = 'Allow updating', delete = 'Allow deleting', playback = 'Allow playback' }
 
 -- The plugin's window: whether it is running, its port and what it allows.
 -- Answers what to do: 'start', 'stop' or nil to leave it as it is.
@@ -1524,8 +1632,8 @@ local function settingsWindow()
     local result = MessageBox({
         title = 'MA3 REST API ' .. PLUGIN_VERSION,
         message = (running and ('Running on port ' .. tostring(state.port) .. '.') or 'Stopped.') ..
-            '\nReading is allowed unless turned off; creating, updating and deleting each have to be allowed.' ..
-            '\nCommands need all three.',
+            '\nReading is allowed unless turned off; creating, updating, deleting and playback each have to be allowed.' ..
+            '\nCommands need creating, updating and deleting.',
         commands = commands,
         states = states,
         inputs = { { name = 'Port', value = tostring(port), whiteFilter = '0123456789', vkPlugin = 'NumericInput' } },

@@ -9,7 +9,7 @@
 
 A grandMA3 plugin that serves the show data over plain HTTP, so other programs can read it and, once allowed, change it. grandMA3 has no network API for its show data (OSC takes commands in, and the web remote is a picture of the screen); this plugin answers from inside MA.
 
-- **Reading is allowed** unless turned off. **Creating, updating and deleting are each off** until allowed on the console. A command line needs all three.
+- **Reading is allowed** unless turned off. **Creating, updating, deleting and playback are each off** until allowed on the console. A command line needs creating, updating and deleting.
 - Plain HTTP and JSON, with CORS open, so a web page can ask it as well as a script.
 - Tested on grandMA3 onPC 2.5.1.
 
@@ -34,7 +34,7 @@ Everything is under `/api/v1`. Errors come back as `{"error": "..."}` with a sta
 
 | Route | Needs | What it answers |
 |---|---|---|
-| `GET /info` | - | `name`, `version` (the plugin's), `api` (1), `grandMA3` (its version), `show`, and `allowed`: `read`, `create`, `update`, `delete`. Ask this first: a client checks `version` against the least it needs |
+| `GET /info` | - | `name`, `version` (the plugin's), `api` (1), `grandMA3` (its version), `show`, and `allowed`: `read`, `create`, `update`, `delete`, `playback`. Ask this first: a client checks `version` against the least it needs |
 | `GET /show/<path>` | read | Anything in the show, from ShowData down, by names and numbers split by slashes: `/show/Appearances/3`, `/show/DataPool/Sequences/646/2` (cue 2 of sequence 646 in the data pool in use), `/show/LivePatch/FixtureTypes/2`. A number is what grandMA3 numbers it by, not its place: a pool item's number, a cue's number (`1.5`), a part's number. Answers as `GET /object` does, with an `href` for it and each child, its link here. `/show` alone is ShowData |
 | `PATCH /show/<path>` | update | Sets the body's `properties` on it, as `PATCH /object` does |
 | `POST /show/<path>` | create | Adds a child to it, with the body's `properties` set on it |
@@ -56,6 +56,13 @@ Everything is under `/api/v1`. Errors come back as `{"error": "..."}` with a sta
 | `GET /pages/<no>` | read | One page, with its `executors`: each one's `no`, `id` (`1.101`), the `object` it runs, its `fader` (0 to 100), what its `key` and fader do (`faderFunction`), and whether it's `running` when it runs a sequence |
 | `GET /timers` | read | Every timer: `no`, `name`, `href`, `mode`, and `elapsed`, `remaining` and `countdown` as the timer shows them |
 | `GET /masters` | read | The masters, by pool (`grand`, `speed`, `playback`, `timing`, `selected`): each one's `no`, `name`, `href` and `value` from 0 to 100 |
+| `POST /sequences/<no>/<action>` | playback | Plays a sequence as an operator would: `go` (`Go+`), `goback` (`Go-`), `pause`, `off`, and `goto` with `{"cue": 1.5}`. Answers the `command` it ran and grandMA3's `result`; one grandMA3 refuses is a 400 |
+| `POST /sequences/<no>/fader` | playback | Sets a fader: `{"value": 50}` for its master, or `"fader"`: `x`, `temp`, `rate`, `speed`, `crossfade` for another. Answers the `fader` and its `value` now |
+| `POST /pages/<page>/executors/<no>/<action>` | playback | An executor (`/pages/1/executors/201/go`): `go`, `goback`, `pause`, `off`, or `fader` as a sequence has |
+| `POST /masters/<pool>/<no>/fader` | playback | Sets a master, by its pool as `GET /masters` names it (`/masters/grand/1/fader`) and number: `{"value": 50}` |
+| `POST /timecodes/<no>/<action>` | playback | `go` plays it, `pause`, `off` stops it |
+| `POST /timers/<no>/<action>` | playback | `go` starts it, `pause`, `off` stops it |
+| `POST /macros/<no>/go` | playback | Runs it |
 | `GET /object` | read | Any object of the show and its children: `class`, `name`, `no`, `addr`, `path`, `childCount`, `properties` (each as grandMA3 shows it), and `children` to the `depth` asked for (1 unless given, 10 at most). Find it by `path`, names or numbers from the root split by dots (`Patch.FixtureTypes.2`, `ShowData.DataPools.1.Sequences`; a number is a child's place from 1), or by `addr`, as an earlier answer gave it. `props=0` leaves the properties out, `only=NAME,FID` gives just those, and `limit` is the most children of one object listed (2000) |
 | `GET /patch` | read | Every fixture of every stage, however it is grouped: `fid`, `cid`, `name`, `guid` (as MVR has it), `fixtureType` and `mode` (each with `no`, `name`, `addr`), `patch` (`universe`, `address`), `breaks`, `position` (metres), `rotation` (degrees), `stage`, `layer`, `subfixtures`. `patched=1` leaves out what isn't patched |
 | `GET /fixturetypes` | read | Every fixture type with its modes |
