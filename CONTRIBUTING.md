@@ -28,6 +28,10 @@ To try it in grandMA3, copy `plugin/MA3RestAPI.lua` and `plugin/MA3RestAPI.xml` 
 - `assets/` has the logo, and `scripts/embed_logo.py` writes `assets/logo.png` into the plugin.
 - `.claude/LEARNINGS.md` is what grandMA3 has been seen to do that its documentation doesn't say. Add to it whenever grandMA3 surprises you.
 
+## The API docs
+
+[`docs/openapi.yaml`](docs/openapi.yaml) is an OpenAPI 3.1 spec of every route. The API docs workflow lints it with [Redocly](https://redocly.com/docs/cli/) and builds it into the [API docs](https://garethnunns.github.io/ma3-rest-api/) with Redoc, on GitHub Pages, whenever it changes on `main`. A change to a route changes it, and the README's table, too. To check it before pushing: `npx @redocly/cli lint docs/openapi.yaml`, and `npx @redocly/cli build-docs docs/openapi.yaml` writes the page to `redoc-static.html` to look at.
+
 ## Running the tests
 
 ```sh

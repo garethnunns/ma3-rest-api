@@ -14,6 +14,6 @@
 - [ ] Anything that changes the show needs the right permission (create, update or delete)
 - [ ] Nothing under `/api/v1` is renamed, removed or changes meaning - or, if it does, that's explained above
 - [ ] If the logo changed, `assets/logo.svg`, `assets/logo.png` and the plugin were all updated (`python3 scripts/embed_logo.py`)
-- [ ] The README is updated if this changes what it describes
+- [ ] The README and `docs/openapi.yaml` are updated if this changes what they describe
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for more.

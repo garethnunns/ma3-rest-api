@@ -1,0 +1,7 @@
+extends:
+  - recommended
+
+rules:
+  # There's no authentication: what's allowed is set on the console, and
+  # anything not allowed answers 403.
+  security-defined: off

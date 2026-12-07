@@ -1,0 +1,52 @@
+name: API docs
+
+# Checks docs/openapi.yaml, builds it into one page with Redoc, and
+# publishes that, with the spec beside it, on GitHub Pages.
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/openapi.yaml', 'redocly.yaml', '.github/workflows/docs.yml']
+  pull_request:
+    paths: ['docs/openapi.yaml', 'redocly.yaml', '.github/workflows/docs.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Lint the spec
+        run: npx --yes @redocly/cli@2 lint docs/openapi.yaml
+      - name: Build the page
+        run: |
+          mkdir -p site
+          npx --yes @redocly/cli@2 build-docs docs/openapi.yaml --output site/index.html
+          cp docs/openapi.yaml site/openapi.yaml
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

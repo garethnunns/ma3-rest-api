@@ -3,7 +3,7 @@
 <img src="assets/logo.svg" alt="MA3 REST API logo" width="80" align="left">
 
 ### grandMA3 over plain HTTP
-[![Checks](https://github.com/garethnunns/ma3-rest-api/actions/workflows/ci.yml/badge.svg)](https://github.com/garethnunns/ma3-rest-api/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/garethnunns/ma3-rest-api)](https://github.com/garethnunns/ma3-rest-api/releases/latest) [![grandMA3](https://img.shields.io/badge/grandMA3-2.5.1-397dff)](#installing) [![Lua](https://img.shields.io/badge/Lua-5.4-000080)](MA3RestAPI.lua) [![License: MIT](https://img.shields.io/github/license/garethnunns/ma3-rest-api)](LICENSE)
+[![Checks](https://github.com/garethnunns/ma3-rest-api/actions/workflows/ci.yml/badge.svg)](https://github.com/garethnunns/ma3-rest-api/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/garethnunns/ma3-rest-api)](https://github.com/garethnunns/ma3-rest-api/releases/latest) [![grandMA3](https://img.shields.io/badge/grandMA3-2.5.1-397dff)](#installing) [![Lua](https://img.shields.io/badge/Lua-5.4-000080)](MA3RestAPI.lua) [![API docs](https://img.shields.io/badge/API-docs-397dff)](https://garethnunns.github.io/ma3-rest-api/) [![License: MIT](https://img.shields.io/github/license/garethnunns/ma3-rest-api)](LICENSE)
 
 <br clear="left">
 
@@ -27,6 +27,8 @@ A grandMA3 plugin that serves the show data over plain HTTP, so other programs c
 The first time it starts in a show it adds its logo: an Image and an Appearance named MA3 REST API, put on its pool item.
 
 ## Routes
+
+The [API docs](https://garethnunns.github.io/ma3-rest-api/) have every route, what it takes and what it answers, with examples; [`docs/openapi.yaml`](docs/openapi.yaml) is the same as an OpenAPI 3.1 spec, for generating a client or trying it in Postman or Insomnia.
 
 Everything is under `/api/v1`. Errors come back as `{"error": "..."}` with a status: 400 for a request it can't read, 403 for what isn't allowed, 404 for what isn't there.
 

@@ -1,0 +1,1054 @@
+openapi: 3.1.0
+info:
+  title: MA3 REST API
+  version: 0.1.1
+  summary: A grandMA3 show over plain HTTP and JSON.
+  description: |
+    A grandMA3 plugin that serves the show over plain HTTP, so other programs can read it and, once allowed, change it.
+
+    **What's allowed is set on the console.** Reading is allowed unless turned off. Creating, updating and deleting are each off until allowed in the plugin's window; a command line needs all three. Anything not allowed answers `403`.
+
+    **Everything is under `/api/v1`**, with CORS open, so a web page can ask it as well as a script. Ask `GET /info` first: it says the plugin's version and what's allowed.
+
+    **Each request is answered on grandMA3's own thread**, between its frames, and the console stands still while it's answered. Lua runs slowly inside grandMA3, so the routes that list everything (every sequence, the whole patch) can take a few hundred milliseconds on a big show. Ask for one thing where you can.
+
+    **Numbers are grandMA3's numbers.** A pool item is found by its pool number, not its place: pools hold only what's in them. Cues are by cue number (`1.5`). Times are in seconds, levels from 0 to 100.
+
+    **Every object links to itself.** `href` is its path under `/show`, which reads anything in the show.
+
+    Install it from the [latest release](https://github.com/garethnunns/ma3-rest-api/releases/latest); the [README](https://github.com/garethnunns/ma3-rest-api#readme) says how.
+  license:
+    name: MIT
+    identifier: MIT
+  contact:
+    name: MA3 REST API on GitHub
+    url: https://github.com/garethnunns/ma3-rest-api
+servers:
+  - url: http://{console}:{port}/api/v1
+    description: grandMA3, onPC or a console, running the plugin
+    variables:
+      console:
+        default: localhost
+        description: The console's or onPC's IP address
+      port:
+        default: '8089'
+        description: The port set in the plugin's window
+tags:
+  - name: Info
+  - name: Show
+    description: Anything in the show, by path. Every object's `href` is one of these.
+  - name: Playback
+    description: Sequences, what's running, executors and masters.
+  - name: Timecodes
+    description: Timecode pools, their tracks and events.
+  - name: Pools
+    description: Appearances, macros, groups, presets and timers.
+  - name: Patch
+    description: Fixtures, fixture types and where their pixels are.
+  - name: Objects
+    description: Any object by its address or a dotted path from the root. `/show` is usually easier.
+  - name: Commands
+
+paths:
+  /info:
+    get:
+      tags: [Info]
+      operationId: getInfo
+      summary: The plugin, grandMA3 and what's allowed
+      description: Ask this first. A client checks `version` against the least it needs.
+      responses:
+        '200':
+          description: What answered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Info' }
+
+  /show:
+    get:
+      tags: [Show]
+      operationId: getShowData
+      summary: ShowData, the top of the show
+      parameters:
+        - $ref: '#/components/parameters/depth'
+        - $ref: '#/components/parameters/props'
+        - $ref: '#/components/parameters/only'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: ShowData and its children
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Object' }
+  /show/{path}:
+    parameters:
+      - name: path
+        in: path
+        required: true
+        description: |
+          Names and numbers from ShowData down, split by slashes: `Appearances/3`, `DataPool/Sequences/646/2` (cue 2 of sequence 646 in the data pool in use), `LivePatch/FixtureTypes/2`.
+          A number is what grandMA3 numbers it by: a pool item's number, a cue's number (`1.5`), a part's number. `DataPool` first is the data pool in use.
+        schema: { type: string }
+        example: DataPool/Sequences/646/2
+    get:
+      tags: [Show]
+      operationId: getShowObject
+      summary: Anything in the show
+      parameters:
+        - $ref: '#/components/parameters/depth'
+        - $ref: '#/components/parameters/props'
+        - $ref: '#/components/parameters/only'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: The object and its children
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Object' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Show]
+      operationId: updateShowObject
+      summary: Set properties on it
+      description: Needs updating allowed.
+      requestBody:
+        $ref: '#/components/requestBodies/Properties'
+      responses:
+        '200':
+          description: What was set, and the object as it is now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Changed' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Show]
+      operationId: addShowChild
+      summary: Add a child to it
+      description: Needs creating allowed. The child gets the body's properties.
+      requestBody:
+        $ref: '#/components/requestBodies/Properties'
+      responses:
+        '200':
+          description: The new child
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object: { $ref: '#/components/schemas/Object' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Show]
+      operationId: deleteShowObject
+      summary: Delete it
+      description: Needs deleting allowed.
+      responses:
+        '200':
+          description: What was deleted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Deleted' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /sequences:
+    get:
+      tags: [Playback]
+      operationId: listSequences
+      summary: Every sequence
+      parameters:
+        - name: running
+          in: query
+          description: '`1` lists only those running.'
+          schema: { type: string, enum: ['1', 'true'] }
+      responses:
+        '200':
+          description: The sequences
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sequences:
+                    type: array
+                    items: { $ref: '#/components/schemas/Sequence' }
+  /sequences/{no}:
+    get:
+      tags: [Playback]
+      operationId: getSequence
+      summary: One sequence, with its settings and cues
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '200':
+          description: The sequence
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SequenceWithCues' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /playback:
+    get:
+      tags: [Playback]
+      operationId: getPlayback
+      summary: What's playing
+      responses:
+        '200':
+          description: The running sequences, the selected sequence and the page in use
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Playback' }
+  /pages:
+    get:
+      tags: [Playback]
+      operationId: listPages
+      summary: Every executor page
+      responses:
+        '200':
+          description: The pages
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pages:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/PoolItem'
+                        - type: object
+                          properties:
+                            executorCount: { type: integer }
+  /pages/{no}:
+    get:
+      tags: [Playback]
+      operationId: getPage
+      summary: One page, with its executors
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '200':
+          description: The page
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PoolItem'
+                  - type: object
+                    properties:
+                      executors:
+                        type: array
+                        items: { $ref: '#/components/schemas/Executor' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /masters:
+    get:
+      tags: [Playback]
+      operationId: getMasters
+      summary: The masters, by pool
+      responses:
+        '200':
+          description: Each pool of masters, named in lower case
+          content:
+            application/json:
+              schema:
+                type: object
+                description: '`grand`, `speed`, `playback`, `timing` and `selected`, each a list of masters.'
+                additionalProperties:
+                  type: array
+                  items: { $ref: '#/components/schemas/Master' }
+
+  /timecodes:
+    get:
+      tags: [Timecodes]
+      operationId: listTimecodes
+      summary: Every timecode, with its tracks
+      description: Tracks only count their events; ask for a track's events with `/timecodes/{no}/tracks/{key}/events`.
+      responses:
+        '200':
+          description: The timecodes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  selectedTimecode:
+                    type: integer
+                    description: The pool number of the timecode selected in grandMA3, left out if there's none.
+                  timecodes:
+                    type: array
+                    items: { $ref: '#/components/schemas/Timecode' }
+  /timecodes/{no}:
+    get:
+      tags: [Timecodes]
+      operationId: getTimecode
+      summary: One timecode, with its tracks
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '200':
+          description: The timecode
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Timecode' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /timecodes/{no}/tracks/{key}/events:
+    get:
+      tags: [Timecodes]
+      operationId: getTrackEvents
+      summary: A track's events, in time order
+      parameters:
+        - $ref: '#/components/parameters/no'
+        - name: key
+          in: path
+          required: true
+          description: The track's `key`, as `/timecodes` gives it.
+          schema: { type: string, pattern: '^\d+\.\d+$' }
+          example: '1.2'
+      responses:
+        '200':
+          description: The events
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrackEvents' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /appearances:
+    get:
+      tags: [Pools]
+      operationId: listAppearances
+      summary: Every appearance, with its colours
+      responses:
+        '200':
+          description: The appearances
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  appearances:
+                    type: array
+                    items: { $ref: '#/components/schemas/Appearance' }
+  /macros:
+    get:
+      tags: [Pools]
+      operationId: listMacros
+      summary: Every macro
+      responses:
+        '200':
+          description: The macros
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  macros:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/PoolItem'
+                        - type: object
+                          properties:
+                            lineCount: { type: integer }
+  /macros/{no}:
+    get:
+      tags: [Pools]
+      operationId: getMacro
+      summary: One macro, with its lines
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '200':
+          description: The macro
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PoolItem'
+                  - type: object
+                    properties:
+                      lines:
+                        type: array
+                        items: { $ref: '#/components/schemas/MacroLine' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /groups:
+    get:
+      tags: [Pools]
+      operationId: listGroups
+      summary: Every group
+      responses:
+        '200':
+          description: The groups
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  groups:
+                    type: array
+                    items: { $ref: '#/components/schemas/PoolItem' }
+  /presets:
+    get:
+      tags: [Pools]
+      operationId: listPresetPools
+      summary: Every preset pool
+      responses:
+        '200':
+          description: The preset pools (Dimmer, Position, Color and so on)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pools:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/PoolItem'
+                        - type: object
+                          properties:
+                            count: { type: integer, description: How many presets it holds. }
+  /presets/{pool}:
+    get:
+      tags: [Pools]
+      operationId: getPresetPool
+      summary: One preset pool, with its presets
+      parameters:
+        - name: pool
+          in: path
+          required: true
+          description: The pool's number or name.
+          schema: { type: string }
+          example: Color
+      responses:
+        '200':
+          description: The pool
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PoolItem'
+                  - type: object
+                    properties:
+                      presets:
+                        type: array
+                        items: { $ref: '#/components/schemas/PoolItem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /timers:
+    get:
+      tags: [Pools]
+      operationId: listTimers
+      summary: Every timer
+      responses:
+        '200':
+          description: The timers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timers:
+                    type: array
+                    items: { $ref: '#/components/schemas/Timer' }
+
+  /patch:
+    get:
+      tags: [Patch]
+      operationId: getPatch
+      summary: Every fixture of every stage
+      description: However it's grouped, but not the subfixtures inside one.
+      parameters:
+        - name: patched
+          in: query
+          description: '`1` leaves out what isn''t patched.'
+          schema: { type: string, enum: ['1', 'true'] }
+      responses:
+        '200':
+          description: The fixtures
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  fixtures:
+                    type: array
+                    items: { $ref: '#/components/schemas/Fixture' }
+  /fixturetypes:
+    get:
+      tags: [Patch]
+      operationId: listFixtureTypes
+      summary: Every fixture type, with its modes
+      responses:
+        '200':
+          description: The fixture types
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  fixtureTypes:
+                    type: array
+                    items: { $ref: '#/components/schemas/FixtureType' }
+  /fixturetypes/{no}/modes/{mode}/pixels:
+    get:
+      tags: [Patch]
+      operationId: getModePixels
+      summary: Where a mode's pixels are
+      description: |
+        Every geometry with colour channels on it is a pixel, and each use of one through a geometry reference is a pixel of its own.
+      parameters:
+        - $ref: '#/components/parameters/no'
+        - name: mode
+          in: path
+          required: true
+          description: The mode's number.
+          schema: { type: integer }
+      responses:
+        '200':
+          description: The pixels
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pixels' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /object:
+    parameters:
+      - name: path
+        in: query
+        description: Names or numbers from the root, split by dots (`Patch.FixtureTypes.2`). Here a number is a child's place, from 1.
+        schema: { type: string }
+      - name: addr
+        in: query
+        description: An object's `addr`, as an earlier answer gave it (`14.9.6.2`).
+        schema: { type: string }
+    get:
+      tags: [Objects]
+      operationId: getObject
+      summary: Any object, by address or dotted path
+      parameters:
+        - $ref: '#/components/parameters/depth'
+        - $ref: '#/components/parameters/props'
+        - $ref: '#/components/parameters/only'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: The object and its children
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Object' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Objects]
+      operationId: updateObject
+      summary: Set properties on it
+      description: Needs updating allowed.
+      requestBody:
+        $ref: '#/components/requestBodies/Properties'
+      responses:
+        '200':
+          description: What was set, and the object as it is now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Changed' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Objects]
+      operationId: deleteObject
+      summary: Delete it
+      description: Needs deleting allowed.
+      responses:
+        '200':
+          description: What was deleted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Deleted' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /object/children:
+    post:
+      tags: [Objects]
+      operationId: addObjectChild
+      summary: Add a child to it
+      description: Needs creating allowed.
+      parameters:
+        - name: path
+          in: query
+          schema: { type: string }
+        - name: addr
+          in: query
+          schema: { type: string }
+      requestBody:
+        $ref: '#/components/requestBodies/Properties'
+      responses:
+        '200':
+          description: The new child
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object: { $ref: '#/components/schemas/Object' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /command:
+    post:
+      tags: [Commands]
+      operationId: runCommand
+      summary: Run a command line
+      description: As typed on the command line. A command can do anything, so this needs creating, updating and deleting all allowed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [command]
+              properties:
+                command: { type: string, example: 'Go+ Sequence 7' }
+      responses:
+        '200':
+          description: Whether it ran
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  result: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+
+components:
+  parameters:
+    no:
+      name: no
+      in: path
+      required: true
+      description: Its pool number.
+      schema: { type: integer }
+    depth:
+      name: depth
+      in: query
+      description: How many levels of children to give.
+      schema: { type: integer, minimum: 0, maximum: 10, default: 1 }
+    props:
+      name: props
+      in: query
+      description: '`0` leaves the properties out.'
+      schema: { type: string, enum: ['0', 'false'] }
+    only:
+      name: only
+      in: query
+      description: Just these properties, split by commas.
+      schema: { type: string }
+      example: NAME,NOTE
+    limit:
+      name: limit
+      in: query
+      description: The most children of one object listed.
+      schema: { type: integer, default: 2000 }
+
+  requestBodies:
+    Properties:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              properties:
+                type: object
+                description: Property names and values, as grandMA3 names them.
+                additionalProperties: { type: [string, number, boolean] }
+            example: { properties: { Name: Wash 1 } }
+
+  responses:
+    BadRequest:
+      description: A request it can't read, or grandMA3 refused it
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotAllowed:
+      description: Not allowed in the plugin's settings on the console
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Nothing there
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, example: No sequence 99 }
+
+    Href:
+      type: string
+      description: Its path under `/show`.
+      example: /api/v1/show/DataPools/1/Sequences/646
+
+    Ref:
+      type: object
+      description: Another object, linked.
+      properties:
+        class: { type: string, example: Sequence }
+        no: { type: integer }
+        name: { type: string }
+        href: { $ref: '#/components/schemas/Href' }
+
+    Info:
+      type: object
+      properties:
+        name: { type: string, example: MA3 REST API }
+        version: { type: string, description: The plugin's version., example: 0.1.1 }
+        api: { type: integer, example: 1 }
+        grandMA3: { type: string, example: 2.5.1.0 }
+        show: { type: string, description: The show file's name. }
+        allowed:
+          type: object
+          properties:
+            read: { type: boolean }
+            create: { type: boolean }
+            update: { type: boolean }
+            delete: { type: boolean }
+
+    Object:
+      type: object
+      description: Any object, as grandMA3 has it.
+      properties:
+        class: { type: string, example: Cue }
+        name: { type: string }
+        no: { type: integer }
+        addr: { type: string, description: Its address, for `/object?addr=`., example: 14.14.1.7.646.3000 }
+        path: { type: string, description: Its path by names, from the root. }
+        href: { $ref: '#/components/schemas/Href' }
+        childCount: { type: integer }
+        properties:
+          type: object
+          description: Each property as grandMA3 shows it.
+          additionalProperties: { type: string }
+        children:
+          type: array
+          items: { $ref: '#/components/schemas/Object' }
+        truncated: { type: boolean, description: There were more children than `limit`. }
+
+    Changed:
+      type: object
+      properties:
+        changed: { type: array, items: { type: string } }
+        object: { $ref: '#/components/schemas/Object' }
+
+    Deleted:
+      type: object
+      properties:
+        deleted: { type: string, description: The path of what was deleted. }
+
+    PoolItem:
+      type: object
+      properties:
+        no: { type: integer }
+        name: { type: string }
+        href: { $ref: '#/components/schemas/Href' }
+        appearance:
+          type: object
+          properties:
+            no: { type: integer }
+            name: { type: string }
+        note: { type: string }
+
+    CueSummary:
+      type: object
+      properties:
+        number: { type: number, example: 1.5 }
+        name: { type: string }
+        href: { $ref: '#/components/schemas/Href' }
+
+    Sequence:
+      type: object
+      properties:
+        no: { type: integer }
+        name: { type: string }
+        addr: { type: string }
+        href: { $ref: '#/components/schemas/Href' }
+        cueCount: { type: integer, description: Its cues, not counting OffCue and CueZero. }
+        running: { type: boolean }
+        currentCue: { $ref: '#/components/schemas/CueSummary' }
+        fader: { type: number, description: Its master level, 0 to 100. }
+
+    SequenceWithCues:
+      allOf:
+        - $ref: '#/components/schemas/Sequence'
+        - type: object
+          properties:
+            priority: { type: string, example: LTP }
+            tracking: { type: boolean }
+            wrapAround: { type: boolean }
+            autoStart: { type: boolean }
+            autoStop: { type: boolean }
+            restartMode: { type: string, example: First Cue }
+            cues:
+              type: array
+              items: { $ref: '#/components/schemas/Cue' }
+
+    Timing:
+      type: object
+      description: In seconds.
+      properties:
+        inFade: { type: number }
+        outFade: { type: number }
+        inDelay: { type: number }
+        outDelay: { type: number }
+
+    Cue:
+      allOf:
+        - $ref: '#/components/schemas/CueSummary'
+        - $ref: '#/components/schemas/Timing'
+        - type: object
+          description: Its timing and command are part 0's.
+          properties:
+            trigger:
+              type: object
+              properties:
+                type: { type: string, example: Go }
+                time: { type: number }
+            command: { type: string }
+            note: { type: string }
+            parts:
+              type: array
+              items: { $ref: '#/components/schemas/Part' }
+
+    Part:
+      allOf:
+        - $ref: '#/components/schemas/Timing'
+        - type: object
+          properties:
+            part: { type: integer }
+            name: { type: string }
+            command: { type: string }
+            commandDelay: { type: number }
+            note: { type: string }
+
+    Playback:
+      type: object
+      properties:
+        running:
+          type: array
+          items: { $ref: '#/components/schemas/Sequence' }
+        selectedSequence:
+          type: object
+          properties:
+            no: { type: integer }
+            name: { type: string }
+            href: { $ref: '#/components/schemas/Href' }
+        page:
+          type: object
+          description: The executor page in use.
+          properties:
+            no: { type: integer }
+            name: { type: string }
+            href: { $ref: '#/components/schemas/Href' }
+
+    Executor:
+      type: object
+      properties:
+        no: { type: integer, example: 101 }
+        id: { type: string, description: 'Page and executor, as typed: `1.101`.', example: '1.101' }
+        object: { $ref: '#/components/schemas/Ref' }
+        running: { type: boolean, description: Whether its sequence is running; left out if it doesn't run one. }
+        fader: { type: number, description: 0 to 100. }
+        key: { type: string, description: What its key does., example: Go+ }
+        faderFunction: { type: string, description: What its fader does., example: Master }
+
+    Master:
+      type: object
+      properties:
+        no: { type: integer }
+        name: { type: string }
+        href: { $ref: '#/components/schemas/Href' }
+        value: { type: number, description: 0 to 100. }
+
+    Timecode:
+      allOf:
+        - $ref: '#/components/schemas/PoolItem'
+        - type: object
+          properties:
+            offsetSeconds: { type: number, description: The incoming timecode its time 0 sits at. }
+            frameReadout: { type: string, example: S1<30 fps> }
+            tracks:
+              type: array
+              items: { $ref: '#/components/schemas/Track' }
+
+    Track:
+      type: object
+      properties:
+        key: { type: string, description: '`<track group>.<track>`, by place.', example: '1.2' }
+        group: { type: string }
+        name: { type: string }
+        target: { $ref: '#/components/schemas/Ref' }
+        eventCount: { type: integer }
+        cueCount: { type: integer, description: The cues of the sequence it drives, if it drives one. }
+
+    TrackEvents:
+      type: object
+      properties:
+        offsetSeconds: { type: number }
+        target: { $ref: '#/components/schemas/Ref' }
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/Event' }
+
+    Event:
+      type: object
+      properties:
+        timeSeconds: { type: number, description: From the timecode's start. }
+        token: { type: string, description: What it fires., example: Go+ }
+        cue: { $ref: '#/components/schemas/CueSummary' }
+
+    Colour:
+      type: object
+      properties:
+        r: { type: number, minimum: 0, maximum: 1 }
+        g: { type: number, minimum: 0, maximum: 1 }
+        b: { type: number, minimum: 0, maximum: 1 }
+        a: { type: number, minimum: 0, maximum: 1 }
+        hex: { type: string, example: '#FF8000FF' }
+
+    Appearance:
+      allOf:
+        - $ref: '#/components/schemas/PoolItem'
+        - type: object
+          properties:
+            color: { $ref: '#/components/schemas/Colour' }
+            imageColor: { type: string, example: '#FFFFFFFF' }
+            backColor: { type: string, example: '#A0000055' }
+            imageMode: { type: string, example: Bar }
+            image: { $ref: '#/components/schemas/Ref' }
+
+    MacroLine:
+      type: object
+      properties:
+        no: { type: integer }
+        command: { type: string }
+        wait: { type: string, example: Follow }
+        enabled: { type: boolean }
+
+    Timer:
+      allOf:
+        - $ref: '#/components/schemas/PoolItem'
+        - type: object
+          description: Times are as the timer shows them.
+          properties:
+            mode: { type: string, example: Countdown }
+            elapsed: { type: string }
+            remaining: { type: string, example: '2:00.00' }
+            countdown: { type: string }
+
+    Vector:
+      type: array
+      items: { type: number }
+      minItems: 3
+      maxItems: 3
+
+    Fixture:
+      type: object
+      properties:
+        fid: { type: integer }
+        cid: { type: string }
+        idType: { type: string }
+        name: { type: string }
+        guid: { type: string, description: As MVR has it. }
+        addr: { type: string }
+        stage: { type: string }
+        layer: { type: string }
+        fixtureType:
+          type: object
+          properties:
+            no: { type: integer }
+            name: { type: string }
+            manufacturer: { type: string }
+            shortName: { type: string }
+            addr: { type: string }
+        mode:
+          type: object
+          properties:
+            no: { type: integer }
+            name: { type: string }
+            addr: { type: string }
+        patch: { $ref: '#/components/schemas/Address' }
+        breaks:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Address'
+              - type: object
+                properties:
+                  break: { type: integer }
+        position: { $ref: '#/components/schemas/Vector', description: Metres. }
+        rotation: { $ref: '#/components/schemas/Vector', description: Degrees. }
+        subfixtures: { type: integer }
+
+    Address:
+      type: object
+      properties:
+        universe: { type: integer }
+        address: { type: integer }
+
+    FixtureType:
+      type: object
+      properties:
+        no: { type: integer }
+        name: { type: string }
+        shortName: { type: string }
+        manufacturer: { type: string }
+        addr: { type: string }
+        modes:
+          type: array
+          items:
+            type: object
+            properties:
+              no: { type: integer }
+              name: { type: string }
+              addr: { type: string }
+
+    Pixels:
+      type: object
+      properties:
+        fixtureType:
+          type: object
+          properties:
+            no: { type: integer }
+            name: { type: string }
+            manufacturer: { type: string }
+        mode:
+          type: object
+          properties:
+            no: { type: integer }
+            name: { type: string }
+        footprint: { type: integer, description: Channels the mode takes. }
+        bits: { type: integer, enum: [8, 16] }
+        pixels:
+          type: array
+          items:
+            type: object
+            description: Channel offsets from 1. `rFine` and so on for 16 bit.
+            properties:
+              geometry: { type: string }
+              name: { type: string }
+              r: { type: integer }
+              g: { type: integer }
+              b: { type: integer }
+              w: { type: integer }
+              a: { type: integer }
+              grid: { $ref: '#/components/schemas/Vector' }
+              position: { $ref: '#/components/schemas/Vector' }
