@@ -18,6 +18,19 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y lua5.4
       - name: Tests
         run: lua5.4 tests/harness.lua
+      # grandMA3 2.5 runs Lua 5.5, which refuses some of what 5.4 allows
+      # (assigning to a for loop's variable), so the tests run on it too.
+      - name: Build Lua 5.5
+        run: |
+          curl -sSfL https://www.lua.org/ftp/lua-5.5.1.tar.gz | tar xz -C "$RUNNER_TEMP"
+          make -s -C "$RUNNER_TEMP/lua-5.5.1" linux
+      - name: Every Lua file compiles in Lua 5.5
+        run: |
+          for file in plugin/*.lua tests/*.lua; do
+            "$RUNNER_TEMP/lua-5.5.1/src/luac" -p "$file" || exit 1
+          done
+      - name: Tests in Lua 5.5
+        run: '"$RUNNER_TEMP/lua-5.5.1/src/lua" tests/harness.lua'
       - name: Logo in the plugin matches assets/logo.png
         run: |
           python3 scripts/embed_logo.py

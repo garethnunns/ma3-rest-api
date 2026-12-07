@@ -3,7 +3,7 @@
 <img src="assets/logo.svg" alt="MA3 REST API logo" width="80" align="left">
 
 ### grandMA3 over plain HTTP
-[![Checks](https://github.com/garethnunns/ma3-rest-api/actions/workflows/ci.yml/badge.svg)](https://github.com/garethnunns/ma3-rest-api/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/garethnunns/ma3-rest-api?display_name=tag&cacheSeconds=3600)](https://github.com/garethnunns/ma3-rest-api/releases/latest) [![grandMA3](https://img.shields.io/badge/grandMA3-2.5.1.1-397dff)](#installing) [![Lua](https://img.shields.io/badge/Lua-5.4-000080)](plugin/MA3RestAPI.lua) [![API docs](https://img.shields.io/badge/API-docs-397dff)](https://garethnunns.github.io/ma3-rest-api/) [![License: MIT](https://img.shields.io/github/license/garethnunns/ma3-rest-api)](LICENSE)
+[![Checks](https://github.com/garethnunns/ma3-rest-api/actions/workflows/ci.yml/badge.svg)](https://github.com/garethnunns/ma3-rest-api/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/garethnunns/ma3-rest-api?display_name=tag&cacheSeconds=3600)](https://github.com/garethnunns/ma3-rest-api/releases/latest) [![grandMA3](https://img.shields.io/badge/grandMA3-2.5.1.1-397dff)](#installing) [![Lua](https://img.shields.io/badge/Lua-5.5-000080)](plugin/MA3RestAPI.lua) [![API docs](https://img.shields.io/badge/API-docs-397dff)](https://garethnunns.github.io/ma3-rest-api/) [![License: MIT](https://img.shields.io/github/license/garethnunns/ma3-rest-api)](LICENSE)
 
 <br clear="left">
 

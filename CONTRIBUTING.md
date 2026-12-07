@@ -10,7 +10,7 @@ For a security problem, such as a way round what the plugin allows, don't open a
 
 ## Setting up
 
-You'll need Lua 5.4 to run the tests, and Python 3 only to change the logo.
+You'll need Lua 5.4 or 5.5 to run the tests (grandMA3 2.5 runs 5.5, and the checks run them in both), and Python 3 only to change the logo.
 
 ```sh
 git clone https://github.com/garethnunns/ma3-rest-api.git
