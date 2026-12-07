@@ -46,7 +46,7 @@ Seen on grandMA3 onPC 2.5.1 unless it says otherwise.
 - An appearance's `Color` is `"r,g,b,a"`, each 0 to 1; `ImageRGBA` and `BackRGBA` are hex (`FFFFFFFF`), or `None`. `Image` is the image, as an object.
 - `Get(name)` without the display role gives a setting with a list of choices as a number that means nothing on its own (`PresetMode` 1 for "Selective"): read those displayed.
 - A timer's own numbers aren't always seconds: one counting down from `2:00.00` says `2`, another showing `10.00` says `10`. Its times are read as displayed.
-- A group's fixtures aren't among its properties.
+- A group's fixtures can't be read without selecting them: they aren't among its properties, and `Get('SelectionData')` and `.Selection` are empty tables. `SelFix Group` would list them, but it replaces the operator's selection, so no read does it.
 - A master's `NormedValue` is its level, 0 to 100. Masters are in pools by kind (`Grand`, `Speed`, `Playback`, `Timing`, `Selected`).
 
 ## Variables
