@@ -17,7 +17,7 @@ local componentHandle = select(4, ...)
 --
 -- Every route is under /api/v1. See README.md for each.
 
-local PLUGIN_VERSION = "0.1.1"
+local PLUGIN_VERSION = "0.2.0"
 local API_VERSION = 1
 local DEFAULT_PORT = 8089
 local SUPPORT = "https://github.com/garethnunns/ma3-rest-api"

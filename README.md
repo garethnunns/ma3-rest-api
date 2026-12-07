@@ -9,7 +9,7 @@
 
 A grandMA3 plugin that serves the show data over plain HTTP, so other programs can read it and, once allowed, change it. grandMA3 has no network API for its show data (OSC takes commands in, and the web remote is a picture of the screen); this plugin answers from inside MA.
 
-- **Reading is always allowed.** **Creating, updating, deleting and playback are each off** until allowed on the console. A command line needs creating, updating and deleting.
+- **Reading is always allowed**; **creating, updating, deleting and playback are each off** until allowed on the console. A command line needs creating, updating and deleting.
 - Plain HTTP and JSON, with CORS open, so a web page can ask it as well as a script.
 - Tested on grandMA3 onPC 2.5.1 and 2.5.1.1.
 
@@ -35,7 +35,7 @@ Everything is under `/api/v1`. Errors come back as `{"error": "..."}` with a sta
 | Route | Needs | What it answers |
 |---|---|---|
 | `GET /` | - | `name`, `version`, `api`, `docs` (a link to the API docs) and `info` (`/api/v1/info`), at the root of the port as well as at `/api/v1`: what someone who opens the address in a browser sees |
-| `GET /info` | - | `name`, `version` (the plugin's), `api` (1), `grandMA3` (its version), `show`, and `allowed`: `read`, `create`, `update`, `delete`, `playback`. Ask this first: a client checks `version` against the least it needs |
+| `GET /info` | - | `name`, `version` (the plugin's), `api` (1), `grandMA3` (its version), `show`, and `allowed`: `read` (always true), `create`, `update`, `delete`, `playback`. Ask this first: a client checks `version` against the least it needs |
 | `GET /show/<path>` | read | Anything in the show, from ShowData down, by names and numbers split by slashes: `/show/Appearances/3`, `/show/DataPool/Sequences/646/2` (cue 2 of sequence 646 in the data pool in use), `/show/LivePatch/FixtureTypes/2`. A number is what grandMA3 numbers it by, not its place: a pool item's number, a cue's number (`1.5`), a part's number. Answers as `GET /object` does, with an `href` for it and each child, its link here. `/show` alone is ShowData |
 | `PATCH /show/<path>` | update | Sets the body's `properties` on it, as `PATCH /object` does |
 | `POST /show/<path>` | create | Adds a child to it, with the body's `properties` set on it |

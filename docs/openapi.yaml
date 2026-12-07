@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MA3 REST API
-  version: 0.1.1
+  version: 0.2.0
   summary: A grandMA3 show over plain HTTP and JSON.
   description: |
     A grandMA3 plugin that serves the show over plain HTTP, so other programs can read it and, once allowed, change it.
@@ -1442,7 +1442,7 @@ components:
       type: object
       properties:
         name: { type: string, example: MA3 REST API }
-        version: { type: string, description: 'The plugin''s version.', example: 0.1.1 }
+        version: { type: string, description: 'The plugin''s version.', example: 0.2.0 }
         api: { type: integer, example: 1 }
         docs: { type: string, description: The API docs., example: 'https://garethnunns.github.io/ma3-rest-api/' }
         info: { type: string, description: Where to ask what's allowed., example: /api/v1/info }
@@ -1451,7 +1451,7 @@ components:
       type: object
       properties:
         name: { type: string, example: MA3 REST API }
-        version: { type: string, description: 'The plugin''s version.', example: 0.1.1 }
+        version: { type: string, description: 'The plugin''s version.', example: 0.2.0 }
         api: { type: integer, example: 1 }
         grandMA3: { type: string, example: 2.5.1.0 }
         show: { type: string, description: The show file's name. }
