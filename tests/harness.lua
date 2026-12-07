@@ -215,6 +215,10 @@ T.state.allowed = { read = true, create = false, update = false, delete = false,
 local status, body = T.answer('GET', '/api/v1/info')
 check('info answers', status == 200 and body.name == 'MA3 REST API' and body.api == 1, json(body))
 check('info says what is allowed', body.allowed.read == true and body.allowed.delete == false and body.allowed.playback == false)
+T.state.allowed.read = false
+status, body = T.answer('GET', '/api/v1/patch')
+check('reading is always allowed, whatever was saved', status == 200, json(body))
+T.state.allowed.read = true
 
 status, body = T.answer('GET', '/api/v1/patch')
 local f = body.fixtures and body.fixtures[1]

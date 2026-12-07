@@ -7,8 +7,8 @@ local componentHandle = select(4, ...)
 --
 -- grandMA3 has no network API that can read a show's data (OSC takes
 -- commands in, the web remote is a picture of the screen), so this plugin
--- answers HTTP requests from inside MA. Reading is allowed unless turned
--- off; creating, updating, deleting and playback are each off until allowed.
+-- answers HTTP requests from inside MA. Reading is always allowed;
+-- creating, updating, deleting and playback are each off until allowed.
 --
 -- Tap the plugin's pool item for its settings: start or stop it, its port,
 -- and what it allows. `Plugin "MA3 REST API" "start"` and `"stop"` do the
@@ -1320,7 +1320,9 @@ end
 
 -- Changing the show ---------------------------------------------------------
 
+-- Reading is always allowed; the rest only as the window says.
 local function allowed(permission)
+    if permission == 'read' then return true end
     return state.allowed and state.allowed[permission]
 end
 
@@ -1749,6 +1751,8 @@ local function readSettings()
             allowedNow[permission] = tostring(value) == '1'
         end
     end
+    -- Reading is always allowed, whatever an earlier version saved.
+    allowedNow.read = true
     -- GetVar answers nothing at all, not even nil, for a variable not set.
     local saved = GetVar(GlobalVars(), VAR_PREFIX .. 'port')
     local port = tonumber(saved or '') or DEFAULT_PORT
@@ -1770,16 +1774,18 @@ local function settingsWindow()
     local allowedNow, port = readSettings()
     local states = {}
     for _, permission in ipairs(PERMISSIONS) do
-        states[#states + 1] = { name = LABELS[permission], state = allowedNow[permission] }
+        if permission ~= 'read' then
+            states[#states + 1] = { name = LABELS[permission], state = allowedNow[permission] }
+        end
     end
     local running = state.running
     local commands = running
         and { { value = 1, name = 'Apply' }, { value = 2, name = 'Stop' }, { value = 0, name = 'Cancel' } }
         or { { value = 1, name = 'Start' }, { value = 0, name = 'Cancel' } }
     local result = MessageBox({
-        title = 'MA3 REST API ' .. PLUGIN_VERSION,
+        title = 'MA3 REST API v' .. PLUGIN_VERSION,
         message = (running and ('Running on port ' .. tostring(state.port) .. '.') or 'Stopped.') ..
-            '\nReading is allowed unless turned off; creating, updating, deleting and playback each have to be allowed.' ..
+            '\nReading is always allowed; creating, updating, deleting and playback each have to be.' ..
             '\nCommands need creating, updating and deleting.',
         commands = commands,
         states = states,
@@ -1789,7 +1795,7 @@ local function settingsWindow()
     if not result or result.result == 0 then return nil end
     for _, permission in ipairs(PERMISSIONS) do
         local value = result.states and result.states[LABELS[permission]]
-        if value ~= nil then allowedNow[permission] = value and true or false end
+        if value ~= nil and permission ~= 'read' then allowedNow[permission] = value and true or false end
     end
     local newPort = tonumber(result.inputs and result.inputs.Port) or port
     saveSettings(allowedNow, newPort)
@@ -1861,59 +1867,80 @@ local function buildWindow(allowedNow, port)
     titleBar[2][2].Size = '50'
     titleBar.Texture = 'corner2'
     local title = titleBar:Append('TitleButton')
-    title.Text = 'MA3 REST API ' .. PLUGIN_VERSION
+    title.Text = 'MA3 REST API v' .. PLUGIN_VERSION
     title.Texture = 'corner1'
     title.Anchors = '0,0'
     local close = titleBar:Append('CloseButton')
     close.Anchors = '1,0'
     close.Texture = 'corner2'
 
-    -- Where it's running, in green, then what a command needs.
-    local lines = {}
+    -- Where it's running: the heading in green, then each address.
+    local heading, lines = 'Stopped.', {}
     if running then
         local found = addresses()
         if #found == 0 then
-            lines[1] = 'Running on port ' .. tostring(state.port) .. '.'
+            heading = 'Running on port ' .. tostring(state.port) .. '.'
         else
-            lines[1] = 'Running on:'
+            heading = 'Running on:'
             for _, address in ipairs(found) do
                 lines[#lines + 1] = address.ip .. ':' .. tostring(state.port) .. '  (' .. address.interface .. ')'
             end
         end
-    else
-        lines[1] = 'Stopped.'
     end
-    local note = 'Commands need creating, updating and deleting allowed.'
 
+    local rows = {
+        { 'heading', 40 },
+        { 'addresses', #lines > 0 and (#lines * 28 + 8) or 0 },
+        { 'note', 44 },
+        { 'port', 70 },
+        { 'list', #PERMISSIONS * 60 + 10 },
+        { 'all', 70 },
+        { 'buttons', 70 },
+    }
+    local at = {}
     local frame = window:Append('DialogFrame')
     frame.H = '100%'
     frame.W = '100%'
     frame.Columns = 1
-    frame.Rows = 6
+    frame.Rows = #rows
     frame.Anchors = { left = 0, right = 0, top = 1, bottom = 1 }
-    local sizes = { #lines * 28 + 20, 44, 70, #PERMISSIONS * 60 + 10, 70, 70 }
-    for row, size in ipairs(sizes) do
+    for row, entry in ipairs(rows) do
         frame[1][row].SizePolicy = 'Fixed'
-        frame[1][row].Size = tostring(size)
+        frame[1][row].Size = tostring(entry[2])
+        at[entry[1]] = row - 1
     end
 
-    local function text(row, value, colourHandle)
+    local function text(row, value, colourHandle, top, bottom)
         local label = frame:Append('UIObject')
         label.Text = value
         label.Anchors = { left = 0, right = 0, top = row, bottom = row }
-        label.Padding = { left = 20, right = 20, top = 8, bottom = 8 }
-        label.Font = 'Medium20'
+        label.Padding = { left = 20, right = 20, top = top or 4, bottom = bottom or 4 }
+        label.Font = 'Regular20'
         label.TextalignmentH = 'Left'
         label.HasHover = 'No'
         label.BackColor = themeColour('Global', 'Transparent')
         if colourHandle then label.TextColor = colourHandle end
         return label
     end
-    text(0, table.concat(lines, '\n'), running and themeColour('Global', 'SuccessText') or nil)
-    text(1, note, themeColour('Global', 'LabelText'))
+    text(at.heading, heading, running and themeColour('Global', 'SuccessText') or nil, 10, 0)
+    if #lines > 0 then text(at.addresses, table.concat(lines, '\n'), nil, 0, 4) end
+    text(at.note, 'Reading is always allowed. Commands need creating, updating and deleting allowed.', themeColour('Global', 'LabelText'))
 
+    -- Apply is only there to press once something has changed.
+    local applyButton
     local portEdit = frame:Append('LineEdit')
-    portEdit.Anchors = { left = 0, right = 0, top = 2, bottom = 2 }
+    local function changed()
+        if tonumber(portEdit.Content) ~= port then return true end
+        for permission, box in pairs(boxes) do
+            if (box.State == 1) ~= (allowedNow[permission] and true or false) then return true end
+        end
+        return false
+    end
+    local function refresh()
+        if applyButton and running then applyButton.Enabled = changed() and 'Yes' or 'No' end
+    end
+
+    portEdit.Anchors = { left = 0, right = 0, top = at.port, bottom = at.port }
     portEdit.Margin = { left = 10, right = 10, top = 5, bottom = 5 }
     portEdit.Prompt = 'Port: '
     portEdit.Content = tostring(port)
@@ -1921,11 +1948,13 @@ local function buildWindow(allowedNow, port)
     portEdit.VkPluginName = 'NumericInput'
     portEdit.MaxTextLength = 5
     portEdit.TextAutoAdjust = 'Yes'
+    portEdit.PluginComponent = componentHandle
+    portEdit.TextChanged = 'MA3RestAPIPort'
 
     local list = frame:Append('UILayoutGrid')
     list.Columns = 1
     list.Rows = #PERMISSIONS
-    list.Anchors = { left = 0, right = 0, top = 3, bottom = 3 }
+    list.Anchors = { left = 0, right = 0, top = at.list, bottom = at.list }
     list.Margin = { left = 10, right = 10, top = 5, bottom = 5 }
     for i, permission in ipairs(PERMISSIONS) do
         list[1][i].SizePolicy = 'Fixed'
@@ -1934,18 +1963,26 @@ local function buildWindow(allowedNow, port)
         box.Anchors = { left = 0, right = 0, top = i - 1, bottom = i - 1 }
         box.Text = LABELS[permission]
         box.TextalignmentH = 'Left'
+        box.Font = 'Regular20'
         box.State = allowedNow[permission] and 1 or 0
-        box.PluginComponent = componentHandle
-        box.Clicked = 'MA3RestAPIToggle'
-        boxes[permission] = box
+        if permission == 'read' then
+            -- Reading is always allowed: shown ticked, and can't be changed.
+            box.State = 1
+            box.Enabled = 'No'
+        else
+            box.PluginComponent = componentHandle
+            box.Clicked = 'MA3RestAPIToggle'
+            boxes[permission] = box
+        end
     end
 
     -- Allow all, kept in step with the tick boxes above it.
     local allBox = frame:Append('CheckBox')
-    allBox.Anchors = { left = 0, right = 0, top = 4, bottom = 4 }
+    allBox.Anchors = { left = 0, right = 0, top = at.all, bottom = at.all }
     allBox.Margin = { left = 10, right = 10, top = 5, bottom = 5 }
     allBox.Text = 'Allow all'
     allBox.TextalignmentH = 'Left'
+    allBox.Font = 'Medium20'
     allBox.PluginComponent = componentHandle
     allBox.Clicked = 'MA3RestAPIAll'
     local function allTicked()
@@ -1954,39 +1991,56 @@ local function buildWindow(allowedNow, port)
     end
     allBox.State = allTicked() and 1 or 0
 
+    -- Each button: its text, the result it gives, its icon, and whether
+    -- it stands out.
     local names = running
-        and { { 'Apply', 1 }, { 'Stop', 2 }, { 'Cancel', 0 } }
-        or { { 'Start', 1 }, { 'Cancel', 0 } }
+        and { { 'Apply', 1, 'ok', true }, { 'Stop', 2, 'PlaybackStop', true }, { 'Cancel', 0, 'close', false } }
+        or { { 'Start', 1, 'ok', true }, { 'Cancel', 0, 'close', false } }
     local buttons = frame:Append('UILayoutGrid')
     buttons.Columns = #names
     buttons.Rows = 1
-    buttons.Anchors = { left = 0, right = 0, top = 5, bottom = 5 }
+    buttons.Anchors = { left = 0, right = 0, top = at.buttons, bottom = at.buttons }
     for i, entry in ipairs(names) do
         local button = buttons:Append('Button')
         button.Anchors = { left = i - 1, right = i - 1, top = 0, bottom = 0 }
         button.Text = entry[1]
+        button.Icon = entry[3]
+        -- Centred, the icon sits under the text: put it to the text's left,
+        -- which moves right as fewer buttons share the row.
+        button.IconAlignmentH = 'Left'
+        button.IconOffsetH = math.floor(100 + (930 / #names - 310) / 2)
+        button.Font = entry[4] and 'Medium20' or 'Regular20'
         button.Textshadow = 1
         button.HasHover = 'Yes'
         button.PluginComponent = componentHandle
         button.Clicked = 'MA3RestAPIButton'
         button.Name = 'MA3RestAPIButton' .. entry[2]
-        if entry[2] == 1 then button.BackColor = themeColour('Button', 'BackgroundPlease') end
+        if entry[2] == 1 then
+            button.BackColor = themeColour('Button', 'BackgroundPlease')
+            applyButton = button
+        end
         if entry[2] == 2 then
             button.BackColor = themeColour('Button', 'BackgroundClear')
             button.TextColor = themeColour('Global', 'Bright')
+            button.IconColor = themeColour('Global', 'Bright')
         end
     end
+    refresh()
 
     signalTable.MA3RestAPIToggle = function(caller)
         caller.State = (caller.State == 1) and 0 or 1
         allBox.State = allTicked() and 1 or 0
+        refresh()
     end
     signalTable.MA3RestAPIAll = function(caller)
         local on = caller.State ~= 1
         caller.State = on and 1 or 0
         for _, box in pairs(boxes) do box.State = on and 1 or 0 end
+        refresh()
     end
+    signalTable.MA3RestAPIPort = function() refresh() end
     signalTable.MA3RestAPIButton = function(caller)
+        if caller.Enabled == 'No' or caller.Enabled == false then return end
         chosen.result = tonumber(tostring(caller.Name):match('(%d+)$')) or 0
     end
 
