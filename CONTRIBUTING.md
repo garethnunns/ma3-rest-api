@@ -25,6 +25,7 @@ To try it in grandMA3, copy `plugin/MA3RestAPI.lua` and `plugin/MA3RestAPI.xml` 
 - `plugin/MA3RestAPI.lua` is the whole plugin: the HTTP server, the routes, the JSON, its window and the embedded logo. grandMA3 loads it as one file, so it stays as one file.
 - `plugin/MA3RestAPI.xml` is what grandMA3 imports. It names the Lua file and holds the plugin's version.
 - `tests/harness.lua` runs the plugin outside grandMA3, against a small stand-in for a show, and checks what each route answers.
+- `tests/live.lua` asks a running plugin every route over HTTP, and checks the shape of each answer and how long it took.
 - `assets/` has the logo, and `scripts/embed_logo.py` writes `assets/logo.png` into the plugin.
 - `.claude/LEARNINGS.md` is what grandMA3 has been seen to do that its documentation doesn't say. Add to it whenever grandMA3 surprises you.
 
@@ -41,6 +42,16 @@ lua5.4 tests/harness.lua
 It prints `ok` or `FAIL` for each check, and exits with an error if any failed. The same runs for every pull request and has to pass.
 
 Add checks for what you change. If a route needs something from the show that the stand-in doesn't have yet, add it to the fake show in the harness rather than leaving it untested. Then try the change in grandMA3 itself: the stand-in only does what we've told it the console does.
+
+### Against grandMA3
+
+```sh
+lua5.4 tests/live.lua [http://127.0.0.1:8089]
+```
+
+With the plugin imported and started in grandMA3, in any show, this asks it every route over HTTP: run it on each new version of grandMA3 to see nothing has changed under the plugin. It checks each answer has the fields it should, of the right kinds, and names any route slower than the README's yardstick (0.66 s). Numbers for the routes that read one thing come from the show's own lists, so it works with any show; what the show hasn't got is skipped and says so. It only reads, and asks for a change only when that isn't allowed, to see it refused, so the show is left as it was. It needs curl.
+
+A new route goes in it as well as in the harness.
 
 ## Changing the logo
 
