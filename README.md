@@ -33,6 +33,13 @@ Everything is under `/api/v1`. Errors come back as `{"error": "..."}` with a sta
 | Route | Needs | What it answers |
 |---|---|---|
 | `GET /info` | - | `name`, `version` (the plugin's), `api` (1), `grandMA3` (its version), `show`, and `allowed`: `read`, `create`, `update`, `delete`. Ask this first: a client checks `version` against the least it needs |
+| `GET /show/<path>` | read | Anything in the show, from ShowData down, by names and numbers split by slashes: `/show/Appearances/3`, `/show/DataPool/Sequences/646/2` (cue 2 of sequence 646 in the data pool in use), `/show/LivePatch/FixtureTypes/2`. A number is what grandMA3 numbers it by, not its place: a pool item's number, a cue's number (`1.5`), a part's number. Answers as `GET /object` does, with an `href` for it and each child, its link here. `/show` alone is ShowData |
+| `PATCH /show/<path>` | update | Sets the body's `properties` on it, as `PATCH /object` does |
+| `POST /show/<path>` | create | Adds a child to it, with the body's `properties` set on it |
+| `DELETE /show/<path>` | delete | Deletes it |
+| `GET /sequences` | read | Every sequence: `no`, `name`, `href`, `cueCount`, whether it's `running`, its `currentCue` (`number`, `name`, `href`) and `fader` (0 to 100). `running=1` lists only those running |
+| `GET /sequences/<no>` | read | One sequence, with its settings (`priority`, `tracking`, `wrapAround`, `autoStart`, `autoStop`, `restartMode`) and its `cues`: each one's `number`, `name`, `trigger` (`type`, `time`), `inFade`, `outFade`, `inDelay`, `outDelay` (seconds), `command`, `note`, and its `parts` with their own timing |
+| `GET /playback` | read | What's playing: the `running` sequences, as `GET /sequences` lists them, the `selectedSequence` and the executor `page` in use |
 | `GET /object` | read | Any object of the show and its children: `class`, `name`, `no`, `addr`, `path`, `childCount`, `properties` (each as grandMA3 shows it), and `children` to the `depth` asked for (1 unless given, 10 at most). Find it by `path`, names or numbers from the root split by dots (`Patch.FixtureTypes.2`, `ShowData.DataPools.1.Sequences`; a number is a child's place from 1), or by `addr`, as an earlier answer gave it. `props=0` leaves the properties out, `only=NAME,FID` gives just those, and `limit` is the most children of one object listed (2000) |
 | `GET /patch` | read | Every fixture of every stage, however it is grouped: `fid`, `cid`, `name`, `guid` (as MVR has it), `fixtureType` and `mode` (each with `no`, `name`, `addr`), `patch` (`universe`, `address`), `breaks`, `position` (metres), `rotation` (degrees), `stage`, `layer`, `subfixtures`. `patched=1` leaves out what isn't patched |
 | `GET /fixturetypes` | read | Every fixture type with its modes |

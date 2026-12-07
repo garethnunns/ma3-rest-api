@@ -75,10 +75,46 @@ local fixture = obj('Fixture', { NAME = 'Bar 1', FID = 101, PATCH = '3.010', BRE
   ROTX = '0.00°', ROTY = '0.00°', ROTZ = '90.00°', GUID = 'AB CD', MODE = '1 10ch' }, {}, { fixturetype = fixtureType, modedirect = mode })
 local fixtures = obj('Fixtures', {}, { fixture })
 local stage = obj('Stage', { NAME = 'Stage 1' }, { fixtures }, { fixtures = fixtures })
-local patch = obj('Patch', {}, { obj('Stages', {}, { stage }), obj('FixtureTypes', {}, { fixtureType }) })
+local patch = obj('Patch', {}, { obj('Stages', { NAME = 'Stages' }, { stage }), obj('FixtureTypes', { NAME = 'FixtureTypes' }, { fixtureType }) })
 patch._handles.stages = patch._kids[1]
 patch._handles.fixturetypes = patch._kids[2]
-local showData = obj('ShowData', { NAME = 'ShowData' }, { patch }, { livepatch = patch })
+patch._props.NAME = 'LivePatch'
+
+-- Sequences as grandMA3 has them: OffCue (no number) and CueZero (0) first,
+-- then the cues, numbered in thousandths, each with its parts.
+local function part(no, name, props)
+  local p = { NAME = name, NO = no, CUEINFADE = '0.00', CUEOUTFADE = '0.00', CUEINDELAY = '0.00', CUEOUTDELAY = '0.00', COMMANDDELAY = '0.00', COMMAND = '', NOTE = '' }
+  for k, v in pairs(props or {}) do p[k] = v end
+  return obj('Part', p)
+end
+local function cue(no, name, props, parts)
+  local c = { NAME = name, NO = no, TRIGTYPE = 'Go', TRIGTIME = '0.00', NOTE = '' }
+  for k, v in pairs(props or {}) do c[k] = v end
+  return obj('Cue', c, parts or { part(0, name) })
+end
+local cueOneAndAHalf = cue(1500, 'Chorus', { NOTE = 'big', TRIGTYPE = 'Follow', TRIGTIME = '2.00' }, {
+  part(0, 'Chorus', { CUEINFADE = '0.50', CUEOUTFADE = '1.00', COMMAND = 'Macro 3' }),
+  part(10, 'Video', { CUEINDELAY = '0.25' }),
+})
+local running = obj('Sequence', { NAME = 'Song', NO = 7, PRIORITY = 'LTP', TRACKING = 'Yes', WRAPAROUND = 'No', AUTOSTART = 'Yes', AUTOSTOP = 'Yes', RESTARTMODE = 'First Cue' }, {
+  obj('Cue', { NAME = 'OffCue' }, { part(0, 'Part 0') }),
+  cue(0, 'CueZero'),
+  cue(1000, 'Verse'),
+  cueOneAndAHalf,
+}, { currentcue = cueOneAndAHalf })
+rawset(running, '_running', true); rawset(running, '_fader', 80.0)
+local stopped = obj('Sequence', { NAME = 'Sequence 12', NO = 12 }, { obj('Cue', { NAME = 'OffCue' }), cue(0, 'CueZero'), cue(1000, 'Cue 1') })
+rawset(stopped, '_fader', 100.0)
+function Object:HasActivePlayback() return rawget(self, '_running') or false end
+function Object:GetFader() return rawget(self, '_fader') end
+-- Pools hold only what is in them: sequence 12 is the second child.
+local sequences = obj('Sequences', { NAME = 'Sequences', NO = 7 }, { running, stopped })
+local page = obj('Page', { NAME = 'Main', NO = 1 })
+local pages = obj('Pages', { NAME = 'Pages', NO = 13 }, { page })
+local pool = obj('Pool', { NAME = 'Default', NO = 1 }, { sequences, pages }, { sequences = sequences, pages = pages })
+local dataPools = obj('DataPools', { NAME = 'DataPools', NO = 14 }, { pool })
+
+local showData = obj('ShowData', { NAME = 'ShowData' }, { patch, dataPools }, { livepatch = patch, datapools = dataPools })
 local root = obj('Root', { NAME = 'Root' }, { showData }, { showdata = showData })
 
 -- grandMA3's globals, as far as the plugin uses them.
@@ -86,7 +122,9 @@ Enums = { Roles = { Display = 1 } }
 function Root() return root end
 function ShowData() return showData end
 function Patch() return patch end
-function DataPool() return showData end
+function DataPool() return pool end
+function SelectedSequence() return running end
+function CurrentExecPage() return page end
 function Version() return '2.5.1.0' end
 function FromAddr(text)
   local o = root
@@ -159,10 +197,74 @@ check('adding a child', status == 200 and #patch._kids[1]._kids == 2 and patch._
 status, body = T.answer('DELETE', '/api/v1/object?path=Patch.Stages.2')
 check('deleting', status == 200 and #patch._kids[1]._kids == 1, json(body))
 
+-- The show by path ---------------------------------------------------------
+
+status, body = T.answer('GET', '/api/v1/show?props=0')
+check('show is ShowData', status == 200 and body.class == 'ShowData' and body.href == '/api/v1/show', json(body))
+check('show names its own children by name', body.children and body.children[1].href == '/api/v1/show/LivePatch'
+  and body.children[2].href == '/api/v1/show/DataPools', json(body.children))
+status, body = T.answer('GET', '/api/v1/show/DataPool/Sequences/12?depth=0')
+check('a number in a path is the pool number, not the place', status == 200 and body.name == 'Sequence 12', json(body))
+status, body = T.answer('GET', '/api/v1/show/DataPools/Default/Sequences/7/1.5?props=0')
+check('a cue by its number', status == 200 and body.name == 'Chorus', json(body))
+check('a cue has its own href', body.href == '/api/v1/show/DataPools/1/Sequences/7/1.5', tostring(body.href))
+check('a cue\'s parts by their number', body.children and body.children[2].href == '/api/v1/show/DataPools/1/Sequences/7/1.5/10', json(body.children))
+status, body = T.answer('GET', '/api/v1/show/DataPool/Sequences/7/0?depth=0&props=0')
+check('cue 0 is CueZero', status == 200 and body.name == 'CueZero', json(body))
+status, body = T.answer('GET', '/api/v1/show/DataPool/Sequences/7/OffCue?depth=0&props=0')
+check('OffCue by name', status == 200 and body.href == '/api/v1/show/DataPools/1/Sequences/7/OffCue', json(body))
+status, body = T.answer('GET', '/api/v1/show/DataPool/Sequences/99')
+check('a path to nothing is 404 under /show', status == 404, json(body))
+status, body = T.answer('GET', '/api/v1/showthing')
+check('/showthing is not a show path', status == 404, json(body))
+status, body = T.answer('GET', '/api/v1/show/LivePatch/FixtureTypes/2?depth=0&only=NAME')
+check('show reaches the patch', status == 200 and body.class == 'FixtureType' and body.no == 2 and body.href == '/api/v1/show/LivePatch/FixtureTypes/2', json(body))
+
+T.state.allowed.update = false
+status, body = T.answer('PATCH', '/api/v1/show/DataPool/Sequences/12', '{"properties":{"Name":"Intro"}}')
+check('updating by path is refused until allowed', status == 403, json(body))
+T.state.allowed.update = true
+status, body = T.answer('PATCH', '/api/v1/show/DataPool/Sequences/12', '{"properties":{"Name":"Intro"}}')
+check('updating by path once allowed', status == 200 and stopped._props.NAME == 'Intro', json(body))
+stopped._props.NAME = 'Sequence 12'
+
+-- Sequences and playback ------------------------------------------------------
+
+status, body = T.answer('GET', '/api/v1/sequences')
+local s = body.sequences or {}
+check('sequences lists them all', status == 200 and #s == 2 and s[1].no == 7 and s[2].no == 12, json(body))
+check('a sequence counts its cues, not OffCue or CueZero', s[1] and s[1].cueCount == 2, json(s[1]))
+check('a sequence says if it is running, and its fader', s[1] and s[1].running == true and s[1].fader == 80 and s[2].running == false, json(s))
+check('a sequence names its current cue', s[1] and s[1].currentCue.number == 1.5 and s[1].currentCue.name == 'Chorus'
+  and s[1].currentCue.href == '/api/v1/show/DataPools/1/Sequences/7/1.5', json(s[1]))
+check('the list leaves out settings', s[1] and s[1].tracking == nil and s[1].cues == nil, json(s[1]))
+status, body = T.answer('GET', '/api/v1/sequences?running=1')
+check('sequences?running=1 lists only those running', status == 200 and #body.sequences == 1 and body.sequences[1].no == 7, json(body))
+
+status, body = T.answer('GET', '/api/v1/sequences/7')
+local cues = body.cues or {}
+check('a sequence with its cues', status == 200 and #cues == 2 and cues[1].number == 1 and cues[2].number == 1.5, json(body))
+check('a sequence with its settings', body.priority == 'LTP' and body.tracking == true and body.wrapAround == false and body.restartMode == 'First Cue', json(body))
+local c = cues[2] or {}
+check('a cue\'s timing as numbers, from part 0', c.inFade == 0.5 and c.outFade == 1 and c.inDelay == 0, json(c))
+check('a cue\'s trigger, command and note', c.trigger and c.trigger.type == 'Follow' and c.trigger.time == 2 and c.command == 'Macro 3' and c.note == 'big', json(c))
+check('a cue\'s parts', c.parts and #c.parts == 2 and c.parts[2].part == 10 and c.parts[2].inDelay == 0.25, json(c.parts))
+status, body = T.answer('GET', '/api/v1/sequences/8')
+check('an unknown sequence is 404', status == 404, json(body))
+
+status, body = T.answer('GET', '/api/v1/playback')
+check('playback lists what is running', status == 200 and #body.running == 1 and body.running[1].no == 7, json(body))
+check('playback names the selected sequence and page', body.selectedSequence and body.selectedSequence.no == 7
+  and body.page and body.page.name == 'Main' and body.page.href == '/api/v1/show/DataPools/1/Pages/1', json(body))
+
 status, body = T.answer('PUT', '/api/v1/info')
 check('a method a path has not got is 405', status == 405)
 status, body = T.answer('GET', '/nothing')
 check('an unknown path is 404', status == 404)
+
+check('encode keeps integers whole and escapes text', T.encode(setmetatable({ 1, 2.5, 100.0, 'q"\n', false }, getmetatable(T.decode('[]'))))
+  == '[1,2.5,100,"q\\"\\n",false]', T.encode(setmetatable({ 1, 2.5, 100.0, 'q"\n', false }, getmetatable(T.decode('[]')))))
+check('encode sorts keys', T.encode({ b = 1, a = { c = 'x' } }) == '{"a":{"c":"x"},"b":1}', T.encode({ b = 1, a = { c = 'x' } }))
 
 local decoded = T.decode('{"a":[1,2.5,-3e2,true,false,null],"b":"x\\u00e9\\n"}')
 check('decode', decoded.a[2] == 2.5 and decoded.a[3] == -300 and decoded.a[4] == true and decoded.b == 'x\u{e9}\n')

@@ -51,41 +51,76 @@ end
 
 local ESCAPES = { ['"'] = '\\"', ['\\'] = '\\\\', ['\n'] = '\\n', ['\r'] = '\\r', ['\t'] = '\\t' }
 
+local function escape(c)
+    return ESCAPES[c] or string.format('\\u%04x', c:byte())
+end
+
 local function encodeString(s)
-    s = s:gsub('[%c"\\]', function(c)
-        return ESCAPES[c] or string.format('\\u%04x', c:byte())
-    end)
+    -- Most text has nothing to escape: only that which has is searched.
+    if s:find('[%c"\\]') then s = s:gsub('[%c"\\]', escape) end
     return '"' .. s .. '"'
 end
 
-local function encode(value)
+-- Keys are a few names used over and over: each is encoded once.
+local KEYS = {}
+
+-- Everything goes into one buffer, joined once at the end, and the work
+-- for each value is kept small: grandMA3's Lua is slow enough that
+-- encoding is most of what a big answer (every sequence, the whole patch)
+-- costs.
+local function encodeInto(buffer, n, value)
     local kind = type(value)
-    if kind == 'nil' then
-        return 'null'
-    elseif kind == 'boolean' then
-        return value and 'true' or 'false'
+    if kind == 'string' then
+        n = n + 1; buffer[n] = encodeString(value)
     elseif kind == 'number' then
-        -- NaN and infinity aren't JSON.
-        if value ~= value or value == math.huge or value == -math.huge then return 'null' end
-        if math.type and math.type(value) == 'integer' then return string.format('%d', value) end
-        return string.format('%.14g', value)
-    elseif kind == 'string' then
-        return encodeString(value)
+        n = n + 1
+        if value ~= value or value == math.huge or value == -math.huge then
+            -- NaN and infinity aren't JSON.
+            buffer[n] = 'null'
+        elseif value % 1 == 0 and value > -1e15 and value < 1e15 then
+            buffer[n] = string.format('%d', value)
+        else
+            buffer[n] = string.format('%.14g', value)
+        end
+    elseif kind == 'boolean' then
+        n = n + 1; buffer[n] = value and 'true' or 'false'
     elseif kind == 'table' then
-        local parts = {}
         if getmetatable(value) == ARRAY then
-            for i = 1, #value do parts[i] = encode(value[i]) end
-            return '[' .. table.concat(parts, ',') .. ']'
+            n = n + 1; buffer[n] = '['
+            for i = 1, #value do
+                if i > 1 then n = n + 1; buffer[n] = ',' end
+                n = encodeInto(buffer, n, value[i])
+            end
+            n = n + 1; buffer[n] = ']'
+            return n
         end
         local keys = {}
         for key in pairs(value) do keys[#keys + 1] = tostring(key) end
         table.sort(keys)
-        for _, key in ipairs(keys) do
-            parts[#parts + 1] = encodeString(key) .. ':' .. encode(value[key])
+        n = n + 1; buffer[n] = '{'
+        for i = 1, #keys do
+            local key = keys[i]
+            local encoded = KEYS[key]
+            if not encoded then
+                encoded = encodeString(key) .. ':'
+                KEYS[key] = encoded
+            end
+            n = n + 1; buffer[n] = i > 1 and (',' .. encoded) or encoded
+            n = encodeInto(buffer, n, value[key])
         end
-        return '{' .. table.concat(parts, ',') .. '}'
+        n = n + 1; buffer[n] = '}'
+    elseif kind == 'nil' then
+        n = n + 1; buffer[n] = 'null'
+    else
+        n = n + 1; buffer[n] = encodeString(tostring(value))
     end
-    return encodeString(tostring(value))
+    return n
+end
+
+local function encode(value)
+    local buffer = {}
+    encodeInto(buffer, 0, value)
+    return table.concat(buffer)
 end
 
 -- A small JSON reader, for request bodies.
@@ -265,14 +300,16 @@ local function properties(object, only)
     return out
 end
 
--- One object, and its children to the depth asked for.
-local function describe(object, depth, options)
+-- One object, and its children to the depth asked for. Given an href (its
+-- /show path), its children get theirs from options.segment.
+local function describe(object, depth, options, href)
     local described = {
         class = className(object),
         name = cleanName(prop(object, 'name')),
         no = poolNo(object),
         addr = addr(object),
         path = nativeAddr(object),
+        href = href,
         childCount = childCount(object),
     }
     if options.props then described.properties = properties(object, options.only) end
@@ -283,7 +320,8 @@ local function describe(object, depth, options)
                 described.truncated = true
                 break
             end
-            list[#list + 1] = describe(child, depth - 1, options)
+            local childHref = href and options.segment and (href .. '/' .. options.segment(child, object)) or nil
+            list[#list + 1] = describe(child, depth - 1, options, childHref)
         end
         described.children = list
     end
@@ -344,6 +382,123 @@ local function split(list)
     local out = {}
     for name in list:gmatch('[^,]+') do out[#out + 1] = trim(name) end
     return out
+end
+
+local function urlDecode(s)
+    s = s:gsub('+', ' ')
+    return (s:gsub('%%(%x%x)', function(hex) return string.char(tonumber(hex, 16)) end))
+end
+
+local function urlEncode(s)
+    return (tostring(s):gsub('[^%w%-%._~]', function(c) return string.format('%%%02X', c:byte()) end))
+end
+
+
+-- Show paths ---------------------------------------------------------------
+--
+-- /api/v1/show/... reads the show from ShowData down, a segment each:
+-- a name (`Appearances`, `DataPools`) or a number. A number is what
+-- grandMA3 numbers it by, not its place: pools hold only what is in them,
+-- so `Sequences/646` is sequence 646 wherever it falls, and in a sequence
+-- `Cues` are by cue number (`5`, `1.5`). `DataPool` first is the data pool
+-- in use: /api/v1/show/DataPool/Sequences/646.
+
+-- Cue numbers are kept in thousandths: cue 1.5 is 1500.
+local function cueNumber(cue)
+    local no = poolNo(cue)
+    if no == nil then return nil end
+    return no / 1000
+end
+
+local function childByNumber(object, n)
+    if className(object) == 'Sequence' then
+        local scaled = math.floor(n * 1000 + 0.5)
+        for _, child in ipairs(children(object)) do
+            if poolNo(child) == scaled then return child end
+        end
+        return nil
+    end
+    for _, child in ipairs(children(object)) do
+        if poolNo(child) == n then return child end
+    end
+    return nil
+end
+
+local function childByName(object, name)
+    local value = prop(object, name)
+    if isHandle(value) then return value end
+    for _, child in ipairs(children(object)) do
+        if cleanName(prop(child, 'name')) == name then return child end
+    end
+    return nil
+end
+
+local function showObject(rest)
+    rest = rest or ''
+    if rest ~= '' and rest:sub(1, 1) ~= '/' then error({ status = 404, message = 'Unknown path /api/v1/show' .. rest }, 0) end
+    local object = ShowData()
+    local first = true
+    for raw in rest:gmatch('[^/]+') do
+        -- In a path, + is a plus, not a space.
+        local segment = urlDecode((raw:gsub('%+', '%%2B')))
+        local found
+        if first and segment == 'DataPool' then
+            found = DataPool()
+        else
+            local n = tonumber(segment)
+            if n then found = childByNumber(object, n) end
+            if not found then found = childByName(object, segment) end
+        end
+        if not found then
+            error({ status = 404, message = 'Nothing at ' .. segment .. ' in /show' .. (rest or '') }, 0)
+        end
+        object = found
+        first = false
+    end
+    return object
+end
+
+local function parentOf(object)
+    local ok, parent = pcall(function() return object:Parent() end)
+    if ok and isHandle(parent) then return parent end
+    return nil
+end
+
+-- How an object is named in a /show path: ShowData's own (LivePatch,
+-- Appearances) and collections (Sequences) by name, a cue by its number,
+-- anything else numbered by its number, and the rest by name.
+local function showSegment(object, parent)
+    local name = cleanName(prop(object, 'name'))
+    local class = className(object)
+    local underShowData = parent and className(parent) == 'ShowData'
+    if not underShowData and class ~= name then
+        if class == 'Cue' then
+            local number = cueNumber(object)
+            if number then return encode(number) end
+        elseif poolNo(object) then
+            return tostring(poolNo(object))
+        end
+    end
+    return urlEncode(name or '')
+end
+
+-- The /show path of an object under ShowData, or nil.
+local function showHref(object)
+    local segments = {}
+    local top = addr(ShowData())
+    local current = object
+    for _ = 1, 32 do
+        if current == nil then return nil end
+        if addr(current) == top then
+            local reversed = {}
+            for i = #segments, 1, -1 do reversed[#reversed + 1] = segments[i] end
+            return '/api/v1/show' .. (#reversed > 0 and ('/' .. table.concat(reversed, '/')) or '')
+        end
+        local parent = parentOf(current)
+        segments[#segments + 1] = showSegment(current, parent)
+        current = parent
+    end
+    return nil
 end
 
 
@@ -602,6 +757,162 @@ local function modePixels(fixtureType, mode)
 end
 
 
+-- Sequences and playback ---------------------------------------------------
+
+-- A time or level as a number: grandMA3 gives its own value without the
+-- display role (0.5 for "0.50"), and the displayed one is read if not.
+local function numberProp(object, name)
+    local ok, value = pcall(function() return object:Get(name) end)
+    if ok and type(value) == 'number' then return value end
+    return number(displayProp(object, name))
+end
+
+local function yes(object, name)
+    local value = displayProp(object, name)
+    if value == nil then return nil end
+    return value == 'Yes' or value == 'On' or value == '<Yes>'
+end
+
+local function call(object, method, ...)
+    local args = table.pack(...)
+    local ok, value = pcall(function() return object[method](object, table.unpack(args, 1, args.n)) end)
+    if ok then return value end
+    return nil
+end
+
+-- OffCue (no number) and CueZero (number 0) come first in every sequence:
+-- they are grandMA3's own, not cues anyone wrote. A sequence holds only
+-- cues, so its children's numbers say which they are.
+local function isCue(object)
+    local no = poolNo(object)
+    return no ~= nil and no > 0
+end
+
+local function cueList(sequence)
+    local list = {}
+    for _, child in ipairs(children(sequence)) do
+        if isCue(child) then list[#list + 1] = child end
+    end
+    return list
+end
+
+-- A cue's href is its sequence's, and its number.
+local function cueHref(cue, sequenceHref)
+    local number = cueNumber(cue)
+    if sequenceHref and number then return sequenceHref .. '/' .. encode(number) end
+    return showHref(cue)
+end
+
+local function cueSummary(cue, sequenceHref)
+    if not isHandle(cue) then return nil end
+    return { number = cueNumber(cue), name = trim(cleanName(prop(cue, 'name'))), href = cueHref(cue, sequenceHref) }
+end
+
+local function describePart(part)
+    return {
+        part = poolNo(part),
+        name = trim(cleanName(prop(part, 'name'))),
+        inFade = numberProp(part, 'CueInFade'),
+        outFade = numberProp(part, 'CueOutFade'),
+        inDelay = numberProp(part, 'CueInDelay'),
+        outDelay = numberProp(part, 'CueOutDelay'),
+        command = displayProp(part, 'Command'),
+        commandDelay = numberProp(part, 'CommandDelay'),
+        note = displayProp(part, 'Note'),
+    }
+end
+
+local function describeCue(cue, sequenceHref)
+    local parts = array()
+    for _, part in ipairs(children(cue)) do parts[#parts + 1] = describePart(part) end
+    local first = parts[1] or {}
+    return {
+        number = cueNumber(cue),
+        name = trim(cleanName(prop(cue, 'name'))),
+        href = cueHref(cue, sequenceHref),
+        trigger = { type = displayProp(cue, 'TrigType'), time = numberProp(cue, 'TrigTime') },
+        inFade = first.inFade,
+        outFade = first.outFade,
+        inDelay = first.inDelay,
+        outDelay = first.outDelay,
+        command = first.command,
+        note = displayProp(cue, 'Note'),
+        parts = parts,
+    }
+end
+
+-- Listing them all, sequencesHref (the pool's href, worked out once) saves
+-- walking up from each one.
+local function describeSequence(sequence, withCues, sequencesHref)
+    local cues = cueList(sequence)
+    local no = poolNo(sequence)
+    local href = (sequencesHref and no) and (sequencesHref .. '/' .. no) or showHref(sequence)
+    local described = {
+        no = no,
+        name = trim(cleanName(prop(sequence, 'name'))),
+        addr = addr(sequence),
+        href = href,
+        cueCount = #cues,
+        running = call(sequence, 'HasActivePlayback') and true or false,
+        currentCue = cueSummary(prop(sequence, 'CurrentCue'), href),
+        fader = call(sequence, 'GetFader', {}),
+    }
+    -- Its settings and cues only for one sequence: grandMA3's Lua is slow
+    -- enough that every field of every sequence would hold the console up.
+    if withCues then
+        described.priority = displayProp(sequence, 'Priority')
+        described.tracking = yes(sequence, 'Tracking')
+        described.wrapAround = yes(sequence, 'WrapAround')
+        described.autoStart = yes(sequence, 'AutoStart')
+        described.autoStop = yes(sequence, 'AutoStop')
+        described.restartMode = displayProp(sequence, 'RestartMode')
+        local list = array()
+        for _, cue in ipairs(cues) do list[#list + 1] = describeCue(cue, href) end
+        described.cues = list
+    end
+    return described
+end
+
+local function sequencesList(query)
+    local onlyRunning = query.running == '1' or query.running == 'true'
+    local list = array()
+    local pool = DataPool().Sequences
+    local href = showHref(pool)
+    for _, sequence in ipairs(children(pool)) do
+        if not onlyRunning or call(sequence, 'HasActivePlayback') then
+            list[#list + 1] = describeSequence(sequence, false, href)
+        end
+    end
+    return { sequences = list }
+end
+
+local function findSequence(no)
+    local sequence = childByNumber(DataPool().Sequences, tonumber(no))
+    if not sequence then error({ status = 404, message = 'No sequence ' .. no }, 0) end
+    return sequence
+end
+
+local function playback()
+    local running = array()
+    local pool = DataPool().Sequences
+    local href = showHref(pool)
+    for _, sequence in ipairs(children(pool)) do
+        if call(sequence, 'HasActivePlayback') then running[#running + 1] = describeSequence(sequence, false, href) end
+    end
+    local selected = SelectedSequence and SelectedSequence() or nil
+    local page = CurrentExecPage and CurrentExecPage() or nil
+    return {
+        running = running,
+        selectedSequence = isHandle(selected) and {
+            no = poolNo(selected), name = trim(cleanName(prop(selected, 'name'))), href = showHref(selected),
+        } or nil,
+        page = isHandle(page) and {
+            no = poolNo(page), name = trim(cleanName(prop(page, 'name'))), href = showHref(page),
+        } or nil,
+    }
+end
+
+
 -- Changing the show ---------------------------------------------------------
 
 local function allowed(permission)
@@ -662,6 +973,16 @@ local function readObject(query)
     })
 end
 
+local function readShow(query, rest)
+    local object = showObject(rest)
+    return describe(object, depthOf(query, 1), {
+        props = query.props ~= '0' and query.props ~= 'false',
+        only = split(query.only),
+        limit = tonumber(query.limit) or DEFAULT_LIMIT,
+        segment = showSegment,
+    }, showHref(object))
+end
+
 local function readPixels(query, no, modeNo)
     local fixtureType = findFixtureType(tonumber(no))
     if not fixtureType then error({ status = 404, message = 'No fixture type ' .. no }, 0) end
@@ -678,6 +999,33 @@ local routes = {
     { 'GET', '^/api/v1/fixturetypes$', 'read', function() return fixtureTypes() end },
     { 'GET', '^/api/v1/fixturetypes/(%d+)/modes/(%d+)/pixels$', 'read',
         function(query, _, no, modeNo) return readPixels(query, no, modeNo) end },
+    { 'GET', '^/api/v1/sequences$', 'read', function(query) return sequencesList(query) end },
+    { 'GET', '^/api/v1/sequences/([%d%.]+)$', 'read', function(_, _, no) return describeSequence(findSequence(no), true) end },
+    { 'GET', '^/api/v1/playback$', 'read', function() return playback() end },
+    -- The show from ShowData down, by names and numbers: see Show paths.
+    { 'GET', '^/api/v1/show(/?.*)$', 'read', function(query, _, rest) return readShow(query, rest) end },
+    { 'PATCH', '^/api/v1/show(/?.*)$', 'update', function(_, body, rest)
+        local object = showObject(rest)
+        local changed = setProperties(object, body and body.properties)
+        return { changed = changed, object = describe(object, 0, { props = true, limit = DEFAULT_LIMIT }, showHref(object)) }
+    end },
+    { 'POST', '^/api/v1/show(/?.*)$', 'create', function(_, body, rest)
+        local object = showObject(rest)
+        local ok, child = pcall(function() return object:Acquire() end)
+        if not ok or not isHandle(child) then
+            error({ status = 400, message = 'Could not add a child to ' .. tostring(nativeAddr(object)) }, 0)
+        end
+        setProperties(child, body and body.properties)
+        return { object = describe(child, 0, { props = true, limit = DEFAULT_LIMIT }, showHref(child)) }
+    end },
+    { 'DELETE', '^/api/v1/show(/?.*)$', 'delete', function(_, _, rest)
+        local object = showObject(rest)
+        local parent = object:Parent()
+        local path = nativeAddr(object)
+        local ok, failure = pcall(function() parent:Delete(object.index) end)
+        if not ok then error({ status = 400, message = 'Could not delete ' .. tostring(path) .. ': ' .. tostring(failure) }, 0) end
+        return { deleted = path }
+    end },
     -- Changes the properties given in the body's `properties`.
     { 'PATCH', '^/api/v1/object$', 'update', function(query, body)
         local object = resolve(query)
@@ -721,11 +1069,6 @@ local STATUS_TEXT = {
     [200] = 'OK', [204] = 'No Content', [400] = 'Bad Request', [403] = 'Forbidden', [404] = 'Not Found',
     [405] = 'Method Not Allowed', [413] = 'Payload Too Large', [500] = 'Internal Server Error',
 }
-
-local function urlDecode(s)
-    s = s:gsub('+', ' ')
-    return (s:gsub('%%(%x%x)', function(hex) return string.char(tonumber(hex, 16)) end))
-end
 
 local function parseQuery(queryString)
     local query = {}
