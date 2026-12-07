@@ -735,7 +735,7 @@ components:
       type: object
       properties:
         name: { type: string, example: MA3 REST API }
-        version: { type: string, description: 'The plugin''s version., example: 0.1.1' }
+        version: { type: string, description: 'The plugin''s version.', example: 0.1.1 }
         api: { type: integer, example: 1 }
         grandMA3: { type: string, example: 2.5.1.0 }
         show: { type: string, description: The show file's name. }
@@ -754,7 +754,7 @@ components:
         class: { type: string, example: Cue }
         name: { type: string }
         no: { type: integer }
-        addr: { type: string, description: 'Its address, for `/object?addr=`., example: 14.14.1.7.646.3000' }
+        addr: { type: string, description: 'Its address, for `/object?addr=`.', example: 14.14.1.7.646.3000 }
         path: { type: string, description: 'Its path by names, from the root.' }
         href: { $ref: '#/components/schemas/Href' }
         childCount: { type: integer }
@@ -891,8 +891,8 @@ components:
         object: { $ref: '#/components/schemas/Ref' }
         running: { type: boolean, description: Whether its sequence is running; left out if it doesn't run one. }
         fader: { type: number, description: 0 to 100. }
-        key: { type: string, description: 'What its key does., example: Go+' }
-        faderFunction: { type: string, description: 'What its fader does., example: Master' }
+        key: { type: string, description: 'What its key does.', example: Go+ }
+        faderFunction: { type: string, description: 'What its fader does.', example: Master }
 
     Master:
       type: object
@@ -936,7 +936,7 @@ components:
       type: object
       properties:
         timeSeconds: { type: number, description: From the timecode's start. }
-        token: { type: string, description: 'What it fires., example: Go+' }
+        token: { type: string, description: 'What it fires.', example: Go+ }
         cue: { $ref: '#/components/schemas/CueSummary' }
 
     Colour:
