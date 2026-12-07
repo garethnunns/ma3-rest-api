@@ -55,6 +55,8 @@ Everything is under `/api/v1`. Errors come back as `{"error": "..."}` with a sta
 | `GET /pages` | read | Every executor page: `no`, `name`, `href`, `executorCount` |
 | `GET /pages/<no>` | read | One page, with its `executors`: each one's `no`, `id` (`1.101`), the `object` it runs, its `fader` (0 to 100), what its `key` and fader do (`faderFunction`), and whether it's `running` when it runs a sequence |
 | `GET /timers` | read | Every timer: `no`, `name`, `href`, `mode`, and `elapsed`, `remaining` and `countdown` as the timer shows them |
+| `GET /images`, `/gobos`, `/symbols`, `/videos`, `/sounds`, `/meshes` | read | Every item of that media pool: `no`, `name`, `href`, `fileName`, `fileSize` (as grandMA3 shows it: `14kB`) and its `source` (`Showfile`, `Resource`, `NDI`). An empty pool is an empty list |
+| `GET /images/<no>` (and the others) | read | One item, with its `filePath` and whether it's a grandMA3 `resource`; an image's `width` and `height` when known, a video's or sound's `duration` (seconds) and `ndiSource`, a mesh's `vertices`, `triangles`, `dimension` and `boundingBox`. The file itself isn't served |
 | `GET /masters` | read | The masters, by pool (`grand`, `speed`, `playback`, `timing`, `selected`): each one's `no`, `name`, `href` and `value` from 0 to 100 |
 | `POST /sequences/<no>/<action>` | playback | Plays a sequence as an operator would: `go` (`Go+`), `goback` (`Go-`), `pause`, `off`, and `goto` with `{"cue": 1.5}`. Answers the `command` it ran and grandMA3's `result`; one grandMA3 refuses is a 400 |
 | `POST /sequences/<no>/fader` | playback | Sets a fader: `{"value": 50}` for its master, or `"fader"`: `x`, `temp`, `rate`, `speed`, `crossfade` for another. Answers the `fader` and its `value` now |

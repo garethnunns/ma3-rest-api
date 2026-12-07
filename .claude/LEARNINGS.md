@@ -51,6 +51,11 @@ Seen on grandMA3 onPC 2.5.1 unless it says otherwise.
 - A group's fixtures are in `group.selectiondata`, a plain Lua table, one entry for each fixture in the group's order: `sf_index`, its subfixture index, and `grid` (`x`, `y`, `z`, `inv`, `x_inv`, `y_inv`, `z_inv`). `GetSubfixture(sf_index)` gives the fixture, or the pixel subfixture (no `fid`, named like `[Instance4#3]`). It doesn't change the selection. `Get('SelectionData')` gives an empty string, `GetReferences()` and `GetDependencies()` empty tables, so only the property itself has them. A group of pixels can hold 11,000: listing 2000 of them, `href`s and all, took 0.8 s.
 - A master's `NormedValue` is its level, 0 to 100. Masters are in pools by kind (`Grand`, `Speed`, `Playback`, `Timing`, `Selected`).
 
+## Media
+
+- `ShowData().MediaPools` holds Gobos (`GoboImages`, 811 of grandMA3's own), Symbols, Images, `MeshImagePool` (mesh textures), Videos and Sounds; the 3D meshes are in `ShowData().Meshes`. Each item has `FileName`, `FilePath`, `FileSize` (`14kB`), `Source` (`Showfile`, `Resource`, `NDI`) and `IsResource`; an NDI video's `FileName` is its source's.
+- `FileContent` is there, but stops at the file's first zero byte however it's read (`Get`, the display role, the field): 8 bytes of a 14 kB PNG. A file can't be served from it.
+
 ## Variables
 
 - `GetVar` answers nothing at all, not even `nil`, for a variable that isn't set, so pass its answer on with care: `tonumber(GetVar(...) or '')`.

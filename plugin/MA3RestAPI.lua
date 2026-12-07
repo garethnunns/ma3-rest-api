@@ -1113,6 +1113,65 @@ end
 
 -- The masters, by the pool they're in: grand, speed, playback, timing and
 -- selected, each with its value from 0 to 100.
+-- Media: images, gobos, symbols, videos and sounds are in ShowData's
+-- MediaPools, meshes in its own Meshes. Each is a file: what it is and
+-- where it came from. (Its FileContent stops at the first zero byte, so
+-- the file itself isn't served.)
+local MEDIA = {
+    images = function() return prop(ShowData().MediaPools, 'Images') end,
+    gobos = function() return prop(ShowData().MediaPools, 'Gobos') end,
+    symbols = function() return prop(ShowData().MediaPools, 'Symbols') end,
+    videos = function() return prop(ShowData().MediaPools, 'Videos') end,
+    sounds = function() return prop(ShowData().MediaPools, 'Sounds') end,
+    meshes = function() return prop(ShowData(), 'Meshes') end,
+}
+
+local function mediaPool(kind)
+    local pool = MEDIA[kind]()
+    if not isHandle(pool) then error({ status = 404, message = 'This show has no ' .. kind }, 0) end
+    return pool
+end
+
+-- What every media item has, as a list gives it.
+local function mediaItem(item, object)
+    item.appearance = nil
+    item.fileName = displayProp(object, 'FileName')
+    item.fileSize = displayProp(object, 'FileSize')
+    item.source = displayProp(object, 'Source')
+end
+
+local function mediaList(kind)
+    return { [kind] = poolList(mediaPool(kind), mediaItem) }
+end
+
+-- One item, with what its kind has: an image's size, a video's length and
+-- NDI source, a mesh's vertices, triangles and dimensions.
+local function mediaOne(kind, no)
+    local pool = mediaPool(kind)
+    local object = findIn(pool, no, kind:sub(1, -2))
+    -- The same href as the list gives it.
+    local item = poolItem(object, showHref(pool))
+    mediaItem(item, object)
+    item.appearance = nil
+    local path = displayProp(object, 'FilePath')
+    item.filePath = path ~= '' and path or nil
+    item.resource = yes(object, 'IsResource')
+    if kind == 'meshes' then
+        item.vertices = numberProp(object, 'VerticesCount')
+        item.triangles = numberProp(object, 'TriangleCount')
+        item.dimension = displayProp(object, 'Dimension')
+        item.boundingBox = displayProp(object, 'BoundingBox')
+    elseif kind == 'videos' or kind == 'sounds' then
+        item.duration = numberProp(object, 'Duration')
+        local ndi = displayProp(object, 'NDISource')
+        item.ndiSource = (ndi and ndi ~= '') and ndi or nil
+    else
+        local width, height = numberProp(object, 'Width'), numberProp(object, 'Height')
+        if width and width > 0 then item.width = width; item.height = height end
+    end
+    return item
+end
+
 local function masters()
     local answer = {}
     for _, pool in ipairs(children(ShowData().Masters)) do
@@ -1423,6 +1482,18 @@ local routes = {
     { 'GET', '^/api/v1/pages/(%d+)$', 'read', function(_, _, no) return page(no) end },
     { 'GET', '^/api/v1/timers$', 'read', function() return timers() end },
     { 'GET', '^/api/v1/masters$', 'read', function() return masters() end },
+    { 'GET', '^/api/v1/images$', 'read', function() return mediaList('images') end },
+    { 'GET', '^/api/v1/images/(%d+)$', 'read', function(_, _, no) return mediaOne('images', no) end },
+    { 'GET', '^/api/v1/gobos$', 'read', function() return mediaList('gobos') end },
+    { 'GET', '^/api/v1/gobos/(%d+)$', 'read', function(_, _, no) return mediaOne('gobos', no) end },
+    { 'GET', '^/api/v1/symbols$', 'read', function() return mediaList('symbols') end },
+    { 'GET', '^/api/v1/symbols/(%d+)$', 'read', function(_, _, no) return mediaOne('symbols', no) end },
+    { 'GET', '^/api/v1/videos$', 'read', function() return mediaList('videos') end },
+    { 'GET', '^/api/v1/videos/(%d+)$', 'read', function(_, _, no) return mediaOne('videos', no) end },
+    { 'GET', '^/api/v1/sounds$', 'read', function() return mediaList('sounds') end },
+    { 'GET', '^/api/v1/sounds/(%d+)$', 'read', function(_, _, no) return mediaOne('sounds', no) end },
+    { 'GET', '^/api/v1/meshes$', 'read', function() return mediaList('meshes') end },
+    { 'GET', '^/api/v1/meshes/(%d+)$', 'read', function(_, _, no) return mediaOne('meshes', no) end },
     -- Playback: see Playback.
     { 'POST', '^/api/v1/sequences/([%d%.]+)/(%a+)$', 'playback',
         function(_, body, no, action) return sequenceAction(no, action, body) end },

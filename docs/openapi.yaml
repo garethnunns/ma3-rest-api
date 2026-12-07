@@ -44,6 +44,10 @@ tags:
     description: Timecode pools, their tracks and events.
   - name: Pools
     description: Appearances, macros, groups, presets and timers.
+  - name: Media
+    description: >-
+      Images, gobos, symbols, videos, sounds and meshes: what each file is and where it came from.
+      The files themselves aren't served.
   - name: Patch
     description: Fixtures, fixture types and where their pixels are.
   - name: Objects
@@ -839,6 +843,204 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /images:
+    get:
+      tags: [Media]
+      operationId: listImages
+      summary: Every image
+      responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '200':
+          description: The pool's items; an empty pool is an empty list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  images:
+                    type: array
+                    items: { $ref: '#/components/schemas/MediaItem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /images/{no}:
+    get:
+      tags: [Media]
+      operationId: getImage
+      summary: One image
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '200':
+          description: The image
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /gobos:
+    get:
+      tags: [Media]
+      operationId: listGobos
+      summary: Every gobo
+      responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '200':
+          description: The pool's items; an empty pool is an empty list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  gobos:
+                    type: array
+                    items: { $ref: '#/components/schemas/MediaItem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /gobos/{no}:
+    get:
+      tags: [Media]
+      operationId: getGobo
+      summary: One gobo
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '200':
+          description: The gobo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /symbols:
+    get:
+      tags: [Media]
+      operationId: listSymbols
+      summary: Every symbol
+      responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '200':
+          description: The pool's items; an empty pool is an empty list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  symbols:
+                    type: array
+                    items: { $ref: '#/components/schemas/MediaItem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /symbols/{no}:
+    get:
+      tags: [Media]
+      operationId: getSymbol
+      summary: One symbol
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '200':
+          description: The symbol
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /videos:
+    get:
+      tags: [Media]
+      operationId: listVideos
+      summary: Every video
+      responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '200':
+          description: The pool's items; an empty pool is an empty list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  videos:
+                    type: array
+                    items: { $ref: '#/components/schemas/MediaItem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /videos/{no}:
+    get:
+      tags: [Media]
+      operationId: getVideo
+      summary: One video
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '200':
+          description: The video
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sounds:
+    get:
+      tags: [Media]
+      operationId: listSounds
+      summary: Every sound
+      responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '200':
+          description: The pool's items; an empty pool is an empty list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sounds:
+                    type: array
+                    items: { $ref: '#/components/schemas/MediaItem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sounds/{no}:
+    get:
+      tags: [Media]
+      operationId: getSound
+      summary: One sound
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '200':
+          description: The sound
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /meshes:
+    get:
+      tags: [Media]
+      operationId: listMeshes
+      summary: Every mesh
+      responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '200':
+          description: The pool's items; an empty pool is an empty list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meshes:
+                    type: array
+                    items: { $ref: '#/components/schemas/MediaItem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /meshes/{no}:
+    get:
+      tags: [Media]
+      operationId: getMesh
+      summary: One mesh
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '200':
+          description: The mesh
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /patch:
     get:
       tags: [Patch]
@@ -1368,6 +1570,31 @@ components:
             imageMode: { type: string, example: Bar }
             image: { $ref: '#/components/schemas/Ref' }
 
+    MediaItem:
+      type: object
+      properties:
+        no: { type: integer }
+        name: { type: string }
+        href: { type: string }
+        note: { type: string }
+        fileName: { type: string, example: logo.png }
+        fileSize: { type: string, description: As grandMA3 shows it., example: 14kB }
+        source: { type: string, description: 'Where it came from: Showfile, Resource, NDI.', example: Showfile }
+    MediaDetail:
+      allOf:
+        - $ref: '#/components/schemas/MediaItem'
+        - type: object
+          properties:
+            filePath: { type: string }
+            resource: { type: boolean, description: Whether grandMA3 brought it. }
+            width: { type: integer, description: 'An image''s, when known.' }
+            height: { type: integer }
+            duration: { type: number, description: 'A video''s or sound''s, in seconds.' }
+            ndiSource: { type: string }
+            vertices: { type: integer, description: 'A mesh''s.' }
+            triangles: { type: integer }
+            dimension: { type: string, example: '1.00,1.00,1.00m' }
+            boundingBox: { type: string, example: 'Min:-0.50,-0.50,-0.50 Max:0.50,0.50,0.50' }
     GroupFixture:
       type: object
       description: A fixture or subfixture of a group, in the group's order.

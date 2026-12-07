@@ -113,9 +113,19 @@ function Object:ToAddr() return rawget(self, '_toaddr') or (rawget(self, '_class
 -- Pools hold only what is in them: sequence 12 is the second child.
 local sequences = obj('Sequences', { NAME = 'Sequences', NO = 7 }, { running, stopped })
 -- Pools as grandMA3 has them, an object or two in each.
-local image = obj('UserImage', { NAME = 'Logo', NO = 1 })
+local image = obj('UserImage', { NAME = 'Logo', NO = 1, FILENAME = 'logo.png', FILEPATH = 'C:/media/images', FILESIZE = '14kB',
+  SOURCE = 'Showfile', ISRESOURCE = 'No', WIDTH = 128, HEIGHT = 128, FILECONTENT = '\137PNG' })
 local images = obj('Images', { NAME = 'Images', NO = 3 }, { image })
-local mediaPools = obj('MediaPools', { NAME = 'MediaPools', NO = 2 }, { images })
+local videos = obj('Videos', { NAME = 'Videos', NO = 5 }, {
+  obj('Video', { NAME = 'Camera', NO = 2, FILENAME = 'CAMERA (Scan Converter)', FILEPATH = '', FILESIZE = '0B', SOURCE = 'NDI', DURATION = 0, NDISOURCE = 'CAMERA' }),
+})
+local sounds = obj('Sounds', { NAME = 'Sounds', NO = 6 }, {})
+-- No Gobos: a show without a pool answers 404 for it.
+local mediaPools = obj('MediaPools', { NAME = 'MediaPools', NO = 2 }, { images, videos, sounds }, { images = images, videos = videos, sounds = sounds })
+local meshes = obj('Meshes', { NAME = 'Meshes', NO = 7 }, {
+  obj('Mesh', { NAME = '[cube_3ds]', NO = 1, FILENAME = 'cube.3ds', FILEPATH = 'gdtf_generic', FILESIZE = '1kB', SOURCE = 'Resource', ISRESOURCE = 'Yes',
+    VERTICESCOUNT = 24, TRIANGLECOUNT = 12, DIMENSION = '1.00,1.00,1.00m', BOUNDINGBOX = 'Min:-0.50,-0.50,-0.50 Max:0.50,0.50,0.50' }),
+})
 local appearance = obj('Appearance', { NAME = 'Orange', NO = 5, COLOR = '1.0000000000,0.5000000000,0.0000000000,1.0000000000',
   IMAGERGBA = 'ff8000ff', BACKRGBA = 'None', IMAGEMODE = 'Bar', IMAGE = image })
 local appearancesPool = obj('Appearances', { NAME = 'Appearances', NO = 4 }, { appearance })
@@ -162,8 +172,8 @@ local pool = obj('Pool', { NAME = 'Default', NO = 1 }, { presetPoolsPool, groups
 })
 local dataPools = obj('DataPools', { NAME = 'DataPools', NO = 14 }, { pool })
 
-local showData = obj('ShowData', { NAME = 'ShowData' }, { mediaPools, appearancesPool, patch, mastersPool, dataPools }, {
-  livepatch = patch, datapools = dataPools, appearances = appearancesPool, masters = mastersPool, mediapools = mediaPools,
+local showData = obj('ShowData', { NAME = 'ShowData' }, { mediaPools, appearancesPool, meshes, patch, mastersPool, dataPools }, {
+  meshes = meshes, livepatch = patch, datapools = dataPools, appearances = appearancesPool, masters = mastersPool, mediapools = mediaPools,
 })
 local root = obj('Root', { NAME = 'Root' }, { showData }, { showdata = showData })
 
@@ -385,6 +395,22 @@ check('timers, their times as shown', status == 200 and tm.no == 25 and tm.mode 
 
 status, body = T.answer('GET', '/api/v1/masters')
 check('masters by pool, with their values', status == 200 and body.grand and body.grand[1].name == 'Master' and body.grand[1].value == 75, json(body))
+
+status, body = T.answer('GET', '/api/v1/images')
+check('images', status == 200 and body.images[1].no == 1 and body.images[1].fileName == 'logo.png' and body.images[1].fileSize == '14kB'
+  and body.images[1].source == 'Showfile' and body.images[1].href and body.images[1].filePath == nil, json(body))
+status, body = T.answer('GET', '/api/v1/images/1')
+check('an image', status == 200 and body.width == 128 and body.filePath == 'C:/media/images' and body.resource == false, json(body))
+status, body = T.answer('GET', '/api/v1/videos/2')
+check('a video', status == 200 and body.source == 'NDI' and body.ndiSource == 'CAMERA' and body.filePath == nil, json(body))
+status, body = T.answer('GET', '/api/v1/sounds')
+check('no sounds is an empty list', status == 200 and json(body) == '{"sounds":[]}', json(body))
+status, body = T.answer('GET', '/api/v1/meshes/1')
+check('a mesh', status == 200 and body.vertices == 24 and body.triangles == 12 and body.resource == true and body.dimension == '1.00,1.00,1.00m', json(body))
+status = T.answer('GET', '/api/v1/gobos')
+check('a pool the show has not got is 404', status == 404)
+status = T.answer('GET', '/api/v1/images/9')
+check('a missing image is 404', status == 404)
 
 -- Playback: off until allowed, then each action is the operator's command.
 status, body = T.answer('POST', '/api/v1/sequences/7/go')
