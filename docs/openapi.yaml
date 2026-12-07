@@ -83,6 +83,7 @@ paths:
         - $ref: '#/components/parameters/props'
         - $ref: '#/components/parameters/only'
         - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
       responses:
         '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
@@ -109,6 +110,7 @@ paths:
         - $ref: '#/components/parameters/props'
         - $ref: '#/components/parameters/only'
         - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
       responses:
         '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
@@ -1123,6 +1125,7 @@ paths:
         - $ref: '#/components/parameters/props'
         - $ref: '#/components/parameters/only'
         - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
       responses:
         '403': { $ref: '#/components/responses/NotAllowed' }
         '200':
@@ -1244,8 +1247,13 @@ components:
     limit:
       name: limit
       in: query
-      description: The most children of one object listed.
-      schema: { type: integer, default: 2000 }
+      description: 'The most children of one object listed: a pool''s, properties and all, are heavy.'
+      schema: { type: integer, default: 200 }
+    offset:
+      name: offset
+      in: query
+      description: How many of its own children to skip, to page through a big pool.
+      schema: { type: integer, minimum: 0, default: 0 }
 
   requestBodies:
     Fader:
@@ -1377,6 +1385,7 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Object' }
         truncated: { type: boolean, description: There were more children than `limit`. }
+        offset: { type: integer, description: How many of its children were skipped. }
 
     Changed:
       type: object

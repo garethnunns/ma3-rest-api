@@ -367,6 +367,10 @@ check('groups', status == 200 and body.groups[1].no == 161 and body.groups[1].no
 status, body = T.answer('GET', '/api/v1/groups/161')
 check('a group lists its fixtures', status == 200 and body.fixtureCount == 2 and body.fixtures[1].fid == 101 and body.fixtures[1].name == 'Bar 1'
   and body.fixtures[1].href and body.fixtures[2].grid.x == 1 and body.fixtures[2].fid == nil, json(body))
+status, body = T.answer('GET', '/api/v1/show/DataPool/Sequences?limit=1')
+check('a limit cuts the children short', status == 200 and #body.children == 1 and body.truncated == true and body.childCount == 2, json(body))
+status, body = T.answer('GET', '/api/v1/show/DataPool/Sequences?offset=1')
+check('an offset pages through them', status == 200 and #body.children == 1 and body.children[1].no == 12 and body.offset == 1 and not body.truncated, json(body))
 status, body = T.answer('GET', '/api/v1/groups/161?offset=1&limit=5')
 check('a group pages its fixtures', status == 200 and body.fixtureCount == 2 and body.offset == 1 and #body.fixtures == 1 and body.fixtures[1].grid.x == 1, json(body))
 status = T.answer('GET', '/api/v1/groups/9')

@@ -27,9 +27,10 @@ local CLIENT_TIMEOUT_SECONDS = 0.5
 -- The most a request body may be, in bytes.
 local MAX_BODY = 1048576
 -- The deepest a tree is read in one request, and the most children of one
--- object it lists.
+-- object it lists unless asked for more: a pool's children, properties
+-- and all, are heavy (600 sequences took 1.8 s).
 local MAX_DEPTH = 10
-local DEFAULT_LIMIT = 2000
+local DEFAULT_LIMIT = 200
 
 -- Shared across calls of the plugin (each call is a fresh run of Main), so
 -- a second call can change what the running server allows, or stop it.
@@ -301,8 +302,9 @@ local function properties(object, only)
 end
 
 -- One object, and its children to the depth asked for. Given an href (its
--- /show path), its children get theirs from options.segment.
-local function describe(object, depth, options, href)
+-- /show path), its children get theirs from options.segment. `offset`
+-- skips that many of its own children, for paging through a big pool.
+local function describe(object, depth, options, href, offset)
     local described = {
         class = className(object),
         name = cleanName(prop(object, 'name')),
@@ -315,8 +317,12 @@ local function describe(object, depth, options, href)
     if options.props then described.properties = properties(object, options.only) end
     if depth > 0 then
         local list = array()
-        for index, child in ipairs(children(object)) do
-            if index > options.limit then
+        local all = children(object)
+        local skip = math.max(0, math.floor(offset or 0))
+        if skip > 0 then described.offset = skip end
+        for index = skip + 1, #all do
+            local child = all[index]
+            if index - skip > options.limit then
                 described.truncated = true
                 break
             end
@@ -1433,7 +1439,7 @@ local function readObject(query)
         props = query.props ~= '0' and query.props ~= 'false',
         only = split(query.only),
         limit = tonumber(query.limit) or DEFAULT_LIMIT,
-    })
+    }, nil, tonumber(query.offset))
 end
 
 local function readShow(query, rest)
@@ -1443,7 +1449,7 @@ local function readShow(query, rest)
         only = split(query.only),
         limit = tonumber(query.limit) or DEFAULT_LIMIT,
         segment = showSegment,
-    }, showHref(object))
+    }, showHref(object), tonumber(query.offset))
 end
 
 local function readPixels(query, no, modeNo)
