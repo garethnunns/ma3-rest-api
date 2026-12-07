@@ -20,7 +20,7 @@ A grandMA3 plugin that serves the show data over plain HTTP, so other programs c
    - onPC on macOS: `~/MALightingTechnology/gma3_library/datapools/plugins`
    - A console: `grandMA3/gma3_library/datapools/plugins` on a USB stick
 2. In grandMA3, edit an empty Plugins pool item, choose Import and pick **MA3 REST API** (or `Import Plugin <no> /File "MA3RestAPI.xml"`).
-3. Tap it. Its window starts and stops it, sets its port (8089 unless changed) and what it allows. It has to be started again after loading a show or restarting grandMA3.
+3. Tap it. Its window starts and stops it, says the addresses it can be reached on, and sets its port (8089 unless changed) and what it allows. It has to be started again after loading a show or restarting grandMA3.
 
 `Plugin "MA3 REST API" "start"` and `"stop"` do the same without the window, and `Plugin "MA3 REST API" "8090"` starts it on another port. The port and what it allows are kept in the show's global variables (`MA3RestAPI_*`).
 

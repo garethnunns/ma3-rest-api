@@ -1,4 +1,5 @@
 local pluginName = select(1, ...)
+local signalTable = select(3, ...) or {}
 local componentHandle = select(4, ...)
 
 -- MA3 REST API: serves the show over plain HTTP for other programs to read
@@ -1798,6 +1799,226 @@ local function settingsWindow()
     return 'start'
 end
 
+-- The addresses it can be reached on: each interface grandMA3 has with a
+-- link, but not loopback or link-local (169.254) ones.
+local function addresses()
+    local list = {}
+    local ok, interfaces = pcall(function() return Root().Interfaces end)
+    if not ok or not isHandle(interfaces) then return list end
+    for _, interface in ipairs(children(interfaces)) do
+        if displayProp(interface, 'Link') == 'Yes' then
+            for _, ip in ipairs(children(interface)) do
+                local address = displayProp(ip, 'IP')
+                if address and address ~= '' and not address:match('^127%.') and not address:match('^169%.254%.') then
+                    list[#list + 1] = { ip = address, interface = trim(cleanName(prop(interface, 'name'))) }
+                end
+            end
+        end
+    end
+    return list
+end
+
+-- The window, built from grandMA3's UI objects so its tick boxes are one
+-- list in order (MessageBox sorts them by name, in a grid). Answers what
+-- to do, as settingsWindow does, or nil and why if it couldn't be built.
+local WINDOW = 'MA3RestAPIWindow'
+
+local function themeColour(group, name)
+    local ok, value = pcall(function() return Root().ColorTheme.ColorGroups[group][name] end)
+    if ok then return value end
+    return nil
+end
+
+local function buildWindow(allowedNow, port)
+    local display = GetFocusDisplay()
+    local overlay = display.ScreenOverlay
+    local old = overlay:FindRecursive(WINDOW)
+    if old then overlay:Remove(old:Index()) end
+
+    local running = state.running
+    local chosen = { result = nil }
+    local boxes = {}
+
+    local window = overlay:Append('BaseInput')
+    window.Name = WINDOW
+    window.H = '0'
+    window.W = '620'
+    window.MaxSize = string.format('%s,%s', display.W * 0.8, display.H)
+    window.MinSize = string.format('%s,0', display.W * 0.25)
+    window.Columns = 1
+    window.Rows = 2
+    window[1][1].SizePolicy = 'Fixed'
+    window[1][1].Size = '60'
+    window[1][2].SizePolicy = 'Stretch'
+    window.AutoClose = 'No'
+    window.CloseOnEscape = 'Yes'
+
+    local titleBar = window:Append('TitleBar')
+    titleBar.Columns = 2
+    titleBar.Rows = 1
+    titleBar.Anchors = '0,0'
+    titleBar[2][2].SizePolicy = 'Fixed'
+    titleBar[2][2].Size = '50'
+    titleBar.Texture = 'corner2'
+    local title = titleBar:Append('TitleButton')
+    title.Text = 'MA3 REST API ' .. PLUGIN_VERSION
+    title.Texture = 'corner1'
+    title.Anchors = '0,0'
+    local close = titleBar:Append('CloseButton')
+    close.Anchors = '1,0'
+    close.Texture = 'corner2'
+
+    -- Where it's running, in green, then what a command needs.
+    local lines = {}
+    if running then
+        local found = addresses()
+        if #found == 0 then
+            lines[1] = 'Running on port ' .. tostring(state.port) .. '.'
+        else
+            lines[1] = 'Running on:'
+            for _, address in ipairs(found) do
+                lines[#lines + 1] = address.ip .. ':' .. tostring(state.port) .. '  (' .. address.interface .. ')'
+            end
+        end
+    else
+        lines[1] = 'Stopped.'
+    end
+    local note = 'Commands need creating, updating and deleting allowed.'
+
+    local frame = window:Append('DialogFrame')
+    frame.H = '100%'
+    frame.W = '100%'
+    frame.Columns = 1
+    frame.Rows = 6
+    frame.Anchors = { left = 0, right = 0, top = 1, bottom = 1 }
+    local sizes = { #lines * 28 + 20, 44, 70, #PERMISSIONS * 60 + 10, 70, 70 }
+    for row, size in ipairs(sizes) do
+        frame[1][row].SizePolicy = 'Fixed'
+        frame[1][row].Size = tostring(size)
+    end
+
+    local function text(row, value, colourHandle)
+        local label = frame:Append('UIObject')
+        label.Text = value
+        label.Anchors = { left = 0, right = 0, top = row, bottom = row }
+        label.Padding = { left = 20, right = 20, top = 8, bottom = 8 }
+        label.Font = 'Medium20'
+        label.TextalignmentH = 'Left'
+        label.HasHover = 'No'
+        label.BackColor = themeColour('Global', 'Transparent')
+        if colourHandle then label.TextColor = colourHandle end
+        return label
+    end
+    text(0, table.concat(lines, '\n'), running and themeColour('Global', 'SuccessText') or nil)
+    text(1, note, themeColour('Global', 'LabelText'))
+
+    local portEdit = frame:Append('LineEdit')
+    portEdit.Anchors = { left = 0, right = 0, top = 2, bottom = 2 }
+    portEdit.Margin = { left = 10, right = 10, top = 5, bottom = 5 }
+    portEdit.Prompt = 'Port: '
+    portEdit.Content = tostring(port)
+    portEdit.Filter = '0123456789'
+    portEdit.VkPluginName = 'NumericInput'
+    portEdit.MaxTextLength = 5
+    portEdit.TextAutoAdjust = 'Yes'
+
+    local list = frame:Append('UILayoutGrid')
+    list.Columns = 1
+    list.Rows = #PERMISSIONS
+    list.Anchors = { left = 0, right = 0, top = 3, bottom = 3 }
+    list.Margin = { left = 10, right = 10, top = 5, bottom = 5 }
+    for i, permission in ipairs(PERMISSIONS) do
+        list[1][i].SizePolicy = 'Fixed'
+        list[1][i].Size = '60'
+        local box = list:Append('CheckBox')
+        box.Anchors = { left = 0, right = 0, top = i - 1, bottom = i - 1 }
+        box.Text = LABELS[permission]
+        box.TextalignmentH = 'Left'
+        box.State = allowedNow[permission] and 1 or 0
+        box.PluginComponent = componentHandle
+        box.Clicked = 'MA3RestAPIToggle'
+        boxes[permission] = box
+    end
+
+    -- Allow all, kept in step with the tick boxes above it.
+    local allBox = frame:Append('CheckBox')
+    allBox.Anchors = { left = 0, right = 0, top = 4, bottom = 4 }
+    allBox.Margin = { left = 10, right = 10, top = 5, bottom = 5 }
+    allBox.Text = 'Allow all'
+    allBox.TextalignmentH = 'Left'
+    allBox.PluginComponent = componentHandle
+    allBox.Clicked = 'MA3RestAPIAll'
+    local function allTicked()
+        for _, box in pairs(boxes) do if box.State ~= 1 then return false end end
+        return true
+    end
+    allBox.State = allTicked() and 1 or 0
+
+    local names = running
+        and { { 'Apply', 1 }, { 'Stop', 2 }, { 'Cancel', 0 } }
+        or { { 'Start', 1 }, { 'Cancel', 0 } }
+    local buttons = frame:Append('UILayoutGrid')
+    buttons.Columns = #names
+    buttons.Rows = 1
+    buttons.Anchors = { left = 0, right = 0, top = 5, bottom = 5 }
+    for i, entry in ipairs(names) do
+        local button = buttons:Append('Button')
+        button.Anchors = { left = i - 1, right = i - 1, top = 0, bottom = 0 }
+        button.Text = entry[1]
+        button.Textshadow = 1
+        button.HasHover = 'Yes'
+        button.PluginComponent = componentHandle
+        button.Clicked = 'MA3RestAPIButton'
+        button.Name = 'MA3RestAPIButton' .. entry[2]
+        if entry[2] == 1 then button.BackColor = themeColour('Button', 'BackgroundPlease') end
+        if entry[2] == 2 then
+            button.BackColor = themeColour('Button', 'BackgroundClear')
+            button.TextColor = themeColour('Global', 'Bright')
+        end
+    end
+
+    signalTable.MA3RestAPIToggle = function(caller)
+        caller.State = (caller.State == 1) and 0 or 1
+        allBox.State = allTicked() and 1 or 0
+    end
+    signalTable.MA3RestAPIAll = function(caller)
+        local on = caller.State ~= 1
+        caller.State = on and 1 or 0
+        for _, box in pairs(boxes) do box.State = on and 1 or 0 end
+    end
+    signalTable.MA3RestAPIButton = function(caller)
+        chosen.result = tonumber(tostring(caller.Name):match('(%d+)$')) or 0
+    end
+
+    return window, chosen, boxes, portEdit, overlay
+end
+
+-- Shows the window and waits for a button, or for it to be closed.
+local function customWindow()
+    local allowedNow, port = readSettings()
+    local ok, window, chosen, boxes, portEdit, overlay = pcall(buildWindow, allowedNow, port)
+    if not ok then return nil, tostring(window) end
+    while chosen.result == nil do
+        coroutine.yield(0.05)
+        if not overlay:FindRecursive(WINDOW) then chosen.result = 0 end
+    end
+    local result = chosen.result
+    local states, newPort = {}, port
+    if result ~= 0 then
+        for permission, box in pairs(boxes) do states[permission] = box.State == 1 end
+        newPort = tonumber(portEdit.Content) or port
+    end
+    local still = overlay:FindRecursive(WINDOW)
+    if still then overlay:Remove(still:Index()) end
+    if result == 0 then return 'cancel' end
+    for permission, value in pairs(states) do allowedNow[permission] = value end
+    saveSettings(allowedNow, newPort)
+    state.allowed = allowedNow
+    if result == 2 then return 'stop' end
+    if state.running and newPort ~= state.port then return 'restart' end
+    return 'start'
+end
+
 
 -- Logo ---------------------------------------------------------------------
 
@@ -2271,7 +2492,13 @@ local function Main(_, args)
         saveSettings(allowedNow, tonumber(wanted))
         return serve(tonumber(wanted))
     end
-    local action = settingsWindow()
+    local action, failure = customWindow()
+    if action == nil then
+        if failure then logError('could not show its window (' .. failure .. '), so it shows the plain one') end
+        action = settingsWindow()
+    elseif action == 'cancel' then
+        action = nil
+    end
     if action == 'stop' then
         state.stop = true
     elseif action == 'restart' then

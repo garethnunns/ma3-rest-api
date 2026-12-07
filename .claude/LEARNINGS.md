@@ -14,6 +14,14 @@ Seen on grandMA3 onPC 2.5.1 unless it says otherwise; every route answered the s
 - grandMA3 2.5 runs Lua 5.5, where a `for` loop's variable is read-only: assigning to one won't compile there, though it does in the Lua 5.4 the tests use.
 - Lua runs about a hundred times slower in grandMA3 than on its own: a million additions take 640 ms, a hundred thousand `string.format`s 190 ms. Encoding JSON is most of what a big answer costs (about 1 ms for every 1.4 KB), so answers that list everything stay lean, and the detail is in the route for one.
 
+## The plugin's window
+
+- `MessageBox` shows its tick boxes (`states`) sorted by name, in a grid of its own: their order and layout can't be set. A window built from UI objects can: a `BaseInput` on `GetFocusDisplay().ScreenOverlay`, with a `TitleBar`, a `DialogFrame` and `UILayoutGrid`s of `CheckBox`es, `LineEdit`s and `Button`s. A control's `PluginComponent` is the plugin's component (`select(4, ...)`) and its `Clicked` a name in the plugin's signal table (`select(3, ...)`). A `CheckBox` doesn't tick itself: its handler flips `State`. Closing it with its ✕ removes it from the overlay, which is how the plugin sees it was closed.
+- A row sized `Content` crops text over two lines: size it `Fixed` to the lines it holds.
+- Colours are the theme's, `Root().ColorTheme.ColorGroups.<group>.<name>`, given as handles: `Button.BackgroundPlease` is the green of Please, `Button.BackgroundClear` red, `Global.SuccessText` green, `Global.LabelText` grey, `Global.Bright` white.
+- A picture in the UI is a texture from `Root().GraphicsRoot.TextureCollect.Textures`, built when grandMA3 starts: an Image from the show's pool isn't drawn as a `Texture` or `Icon`, and a texture added while it runs never loads. So the window can't show the plugin's logo.
+- `Root().Interfaces` lists the computer's network interfaces, each with `Link` (`Yes` or `No`) and `NetworkIP` children with their `IP`: what the window lists it as running on.
+
 ## Show data
 
 - Reading a property an object doesn't have can throw, rather than answer nil: every read goes through `pcall`.
