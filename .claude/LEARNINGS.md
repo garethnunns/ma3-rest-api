@@ -2,7 +2,7 @@
 
 What grandMA3 has been seen to do that its documentation doesn't say, or says differently. Add to it whenever grandMA3 surprises you, with the version it was seen on. The harness's fake show follows what's here.
 
-Seen on grandMA3 onPC 2.5.1 unless it says otherwise.
+Seen on grandMA3 onPC 2.5.1 unless it says otherwise; every route answered the same on 2.5.1.1.
 
 ## Plugins
 

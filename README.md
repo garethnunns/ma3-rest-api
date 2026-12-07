@@ -3,7 +3,7 @@
 <img src="assets/logo.svg" alt="MA3 REST API logo" width="80" align="left">
 
 ### grandMA3 over plain HTTP
-[![Checks](https://github.com/garethnunns/ma3-rest-api/actions/workflows/ci.yml/badge.svg)](https://github.com/garethnunns/ma3-rest-api/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/garethnunns/ma3-rest-api?display_name=tag&cacheSeconds=3600)](https://github.com/garethnunns/ma3-rest-api/releases/latest) [![grandMA3](https://img.shields.io/badge/grandMA3-2.5.1-397dff)](#installing) [![Lua](https://img.shields.io/badge/Lua-5.4-000080)](plugin/MA3RestAPI.lua) [![API docs](https://img.shields.io/badge/API-docs-397dff)](https://garethnunns.github.io/ma3-rest-api/) [![License: MIT](https://img.shields.io/github/license/garethnunns/ma3-rest-api)](LICENSE)
+[![Checks](https://github.com/garethnunns/ma3-rest-api/actions/workflows/ci.yml/badge.svg)](https://github.com/garethnunns/ma3-rest-api/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/garethnunns/ma3-rest-api?display_name=tag&cacheSeconds=3600)](https://github.com/garethnunns/ma3-rest-api/releases/latest) [![grandMA3](https://img.shields.io/badge/grandMA3-2.5.1.1-397dff)](#installing) [![Lua](https://img.shields.io/badge/Lua-5.4-000080)](plugin/MA3RestAPI.lua) [![API docs](https://img.shields.io/badge/API-docs-397dff)](https://garethnunns.github.io/ma3-rest-api/) [![License: MIT](https://img.shields.io/github/license/garethnunns/ma3-rest-api)](LICENSE)
 
 <br clear="left">
 
@@ -11,7 +11,7 @@ A grandMA3 plugin that serves the show data over plain HTTP, so other programs c
 
 - **Reading is allowed** unless turned off. **Creating, updating, deleting and playback are each off** until allowed on the console. A command line needs creating, updating and deleting.
 - Plain HTTP and JSON, with CORS open, so a web page can ask it as well as a script.
-- Tested on grandMA3 onPC 2.5.1.
+- Tested on grandMA3 onPC 2.5.1 and 2.5.1.1.
 
 ## Installing
 
