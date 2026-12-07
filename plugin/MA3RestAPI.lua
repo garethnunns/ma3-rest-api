@@ -1013,8 +1013,47 @@ local function macro(no)
     return item
 end
 
+-- A group's fixtures are in its `selectiondata`: each entry's subfixture
+-- index and grid place. Reading it leaves the operator's selection alone.
+local function selectionData(group)
+    local ok, data = pcall(function() return group.selectiondata end)
+    if ok and type(data) == 'table' then return data end
+    return {}
+end
+
 local function groups()
-    return { groups = poolList(DataPool().Groups) }
+    return { groups = poolList(DataPool().Groups, function(item, group) item.fixtureCount = #selectionData(group) end) }
+end
+
+-- A group of pixels can hold thousands: `limit` and `offset` page through
+-- them. 500 take about 0.2 s in grandMA3, 2000 about 0.8 s.
+local GROUP_LIMIT = 500
+
+local function group(no, query)
+    local object = findIn(DataPool().Groups, no, 'group')
+    local item = poolItem(object)
+    local data = selectionData(object)
+    local offset = math.max(0, math.floor(tonumber(query.offset) or 0))
+    local limit = math.max(0, math.floor(tonumber(query.limit) or GROUP_LIMIT))
+    local fixtures = array()
+    for i = offset + 1, math.min(#data, offset + limit) do
+        local entry = data[i]
+        local ok, fixture = pcall(GetSubfixture, entry.sf_index)
+        local grid = type(entry.grid) == 'table' and entry.grid or {}
+        local listed = { grid = { x = grid.x, y = grid.y, z = grid.z } }
+        if ok and isHandle(fixture) then
+            listed.fid = tonumber(prop(fixture, 'fid'))
+            listed.cid = prop(fixture, 'cid')
+            if listed.cid == 'None' or listed.cid == '' then listed.cid = nil end
+            listed.name = trim(cleanName(prop(fixture, 'name')))
+            listed.href = showHref(fixture)
+        end
+        fixtures[#fixtures + 1] = listed
+    end
+    item.fixtureCount = #data
+    item.offset = offset
+    item.fixtures = fixtures
+    return item
 end
 
 local function presetPools()
@@ -1285,6 +1324,7 @@ local routes = {
     { 'GET', '^/api/v1/macros$', 'read', function() return macros() end },
     { 'GET', '^/api/v1/macros/(%d+)$', 'read', function(_, _, no) return macro(no) end },
     { 'GET', '^/api/v1/groups$', 'read', function() return groups() end },
+    { 'GET', '^/api/v1/groups/(%d+)$', 'read', function(query, _, no) return group(no, query) end },
     { 'GET', '^/api/v1/presets$', 'read', function() return presetPools() end },
     { 'GET', '^/api/v1/presets/([^/]+)$', 'read', function(_, _, which) return presets(urlDecode(which)) end },
     { 'GET', '^/api/v1/pages$', 'read', function() return pages() end },

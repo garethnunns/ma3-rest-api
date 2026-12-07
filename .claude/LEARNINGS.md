@@ -46,7 +46,7 @@ Seen on grandMA3 onPC 2.5.1 unless it says otherwise.
 - An appearance's `Color` is `"r,g,b,a"`, each 0 to 1; `ImageRGBA` and `BackRGBA` are hex (`FFFFFFFF`), or `None`. `Image` is the image, as an object.
 - `Get(name)` without the display role gives a setting with a list of choices as a number that means nothing on its own (`PresetMode` 1 for "Selective"): read those displayed.
 - A timer's own numbers aren't always seconds: one counting down from `2:00.00` says `2`, another showing `10.00` says `10`. Its times are read as displayed.
-- A group's fixtures can't be read without selecting them: they aren't among its properties, and `Get('SelectionData')` and `.Selection` are empty tables. `SelFix Group` would list them, but it replaces the operator's selection, so no read does it.
+- A group's fixtures are in `group.selectiondata`, a plain Lua table, one entry for each fixture in the group's order: `sf_index`, its subfixture index, and `grid` (`x`, `y`, `z`, `inv`, `x_inv`, `y_inv`, `z_inv`). `GetSubfixture(sf_index)` gives the fixture, or the pixel subfixture (no `fid`, named like `[Instance4#3]`). It doesn't change the selection. `Get('SelectionData')` gives an empty string, `GetReferences()` and `GetDependencies()` empty tables, so only the property itself has them. A group of pixels can hold 11,000: listing 2000 of them, `href`s and all, took 0.8 s.
 - A master's `NormedValue` is its level, 0 to 100. Masters are in pools by kind (`Grand`, `Speed`, `Playback`, `Timing`, `Selected`).
 
 ## Variables

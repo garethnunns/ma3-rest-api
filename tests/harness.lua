@@ -124,7 +124,9 @@ local macro = obj('Macro', { NAME = 'Song start', NO = 3, APPEARANCE = appearanc
   obj('MacroLine', { NO = 2, COMMAND = 'Go+ Sequence 7', WAIT = '0.10', ENABLED = 'No' }),
 })
 local macrosPool = obj('Macros', { NAME = 'Macros', NO = 9 }, { macro })
-local groupsPool = obj('Groups', { NAME = 'Groups', NO = 6 }, { obj('Group', { NAME = 'Wash', NO = 161, NOTE = 'all of them' }) })
+local groupsPool = obj('Groups', { NAME = 'Groups', NO = 6 }, { obj('Group', { NAME = 'Wash', NO = 161, NOTE = 'all of them',
+  -- Its fixtures, as subfixture indexes and grid places; 999 isn't patched.
+  SELECTIONDATA = { { sf_index = 1, grid = { x = 0, y = 0, z = 0, inv = 0 } }, { sf_index = 999, grid = { x = 1, y = 0, z = 0, inv = 0 } } } }) })
 local colourPresets = obj('Presets', { NAME = 'Color', NO = 4 }, { obj('Preset', { NAME = 'Red', NO = 11 }), obj('Preset', { NAME = 'Blue', NO = 12 }) })
 local presetPoolsPool = obj('PresetPools', { NAME = 'PresetPools', NO = 5 }, { colourPresets })
 local executor = obj('Executor', { NAME = "Executor 101 : Sequence 7 'Song'", NO = 101, OBJECT = running, KEYPRESS = 'Go+', FADER = 'Master' })
@@ -169,6 +171,7 @@ function DataPool() return pool end
 function SelectedSequence() return running end
 function CurrentExecPage() return page end
 function SelectedTimecode() return timecode end
+function GetSubfixture(index) if index == 1 then return fixture end end
 function Version() return '2.5.1.0' end
 function FromAddr(text)
   local o = root
@@ -345,7 +348,14 @@ status, body = T.answer('GET', '/api/v1/macros/4')
 check('an unknown macro is 404', status == 404)
 
 status, body = T.answer('GET', '/api/v1/groups')
-check('groups', status == 200 and body.groups[1].no == 161 and body.groups[1].note == 'all of them', json(body))
+check('groups', status == 200 and body.groups[1].no == 161 and body.groups[1].note == 'all of them' and body.groups[1].fixtureCount == 2, json(body))
+status, body = T.answer('GET', '/api/v1/groups/161')
+check('a group lists its fixtures', status == 200 and body.fixtureCount == 2 and body.fixtures[1].fid == 101 and body.fixtures[1].name == 'Bar 1'
+  and body.fixtures[1].href and body.fixtures[2].grid.x == 1 and body.fixtures[2].fid == nil, json(body))
+status, body = T.answer('GET', '/api/v1/groups/161?offset=1&limit=5')
+check('a group pages its fixtures', status == 200 and body.fixtureCount == 2 and body.offset == 1 and #body.fixtures == 1 and body.fixtures[1].grid.x == 1, json(body))
+status = T.answer('GET', '/api/v1/groups/9')
+check('a missing group is 404', status == 404)
 
 status, body = T.answer('GET', '/api/v1/presets')
 check('preset pools with their counts', status == 200 and body.pools[1].name == 'Color' and body.pools[1].count == 2, json(body))

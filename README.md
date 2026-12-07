@@ -48,7 +48,8 @@ Everything is under `/api/v1`. Errors come back as `{"error": "..."}` with a sta
 | `GET /appearances` | read | Every appearance: `no`, `name`, `href`, `color` (`r`, `g`, `b`, `a` from 0 to 1, and `hex`), `imageColor`, `backColor` (hex), `imageMode` and its `image` |
 | `GET /macros` | read | Every macro: `no`, `name`, `href`, `appearance`, `note`, `lineCount` |
 | `GET /macros/<no>` | read | One macro, with its `lines`: each one's `no`, `command`, `wait`, `enabled` |
-| `GET /groups` | read | Every group: `no`, `name`, `href`, `appearance`, `note` |
+| `GET /groups` | read | Every group: `no`, `name`, `href`, `appearance`, `note`, `fixtureCount` |
+| `GET /groups/<no>` | read | One group, with its `fixtures` in order: each one's `fid`, `cid`, `name`, `href` and `grid` place (`x`, `y`, `z`); a subfixture has no `fid`. Without selecting them, so the operator's selection is left alone. 500 at a time: `limit` and `offset` page through a big group |
 | `GET /presets` | read | Every preset pool (Dimmer, Position, Color and so on): `no`, `name`, `href`, `count` |
 | `GET /presets/<pool>` | read | One preset pool, by number or name (`/presets/4`, `/presets/Color`), with its `presets` |
 | `GET /pages` | read | Every executor page: `no`, `name`, `href`, `executorCount` |

@@ -405,7 +405,59 @@ paths:
                 properties:
                   groups:
                     type: array
-                    items: { $ref: '#/components/schemas/PoolItem' }
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/PoolItem'
+                        - type: object
+                          properties:
+                            fixtureCount: { type: integer, description: How many fixtures and subfixtures it holds. }
+  /groups/{no}:
+    get:
+      tags: [Pools]
+      operationId: getGroup
+      summary: One group, with its fixtures
+      description: >-
+        Its fixtures as grandMA3 keeps them in the group, without selecting them: the operator's
+        selection is left alone. A group of pixels can hold thousands, so they come a page at a
+        time, 500 unless `limit` says otherwise.
+      parameters:
+        - $ref: '#/components/parameters/no'
+        - name: limit
+          in: query
+          description: The most fixtures listed.
+          schema: { type: integer, minimum: 0, default: 500 }
+        - name: offset
+          in: query
+          description: How many to skip first.
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '200':
+          description: The group
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PoolItem'
+                  - type: object
+                    properties:
+                      fixtureCount: { type: integer, description: How many it holds in all. }
+                      offset: { type: integer, description: How many were skipped. }
+                      fixtures:
+                        type: array
+                        items: { $ref: '#/components/schemas/GroupFixture' }
+              example:
+                no: 173
+                name: Strobes
+                href: /api/v1/show/DataPools/1/Groups/173
+                fixtureCount: 5
+                offset: 0
+                fixtures:
+                  - fid: 9901
+                    name: Strobe 1
+                    href: /api/v1/show/LivePatch/Stages/1/Fixtures/9901
+                    grid: { x: 0, y: 0, z: 0 }
+        '404': { $ref: '#/components/responses/NotFound' }
   /presets:
     get:
       tags: [Pools]
@@ -959,6 +1011,21 @@ components:
             imageMode: { type: string, example: Bar }
             image: { $ref: '#/components/schemas/Ref' }
 
+    GroupFixture:
+      type: object
+      description: A fixture or subfixture of a group, in the group's order.
+      properties:
+        fid: { type: integer, description: Its fixture ID; a subfixture (a pixel) has none. }
+        cid: { type: string, description: Its channel ID, if it has one. }
+        name: { type: string }
+        href: { type: string, description: The fixture, under /show. }
+        grid:
+          type: object
+          description: Its place in the group's selection grid.
+          properties:
+            x: { type: integer }
+            y: { type: integer }
+            z: { type: integer }
     MacroLine:
       type: object
       properties:
