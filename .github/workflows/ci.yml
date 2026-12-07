@@ -1,0 +1,24 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua 5.4
+        run: sudo apt-get update && sudo apt-get install -y lua5.4
+      - name: Tests
+        run: lua5.4 tests/harness.lua
+      - name: Logo in the plugin matches logo.png
+        run: |
+          python3 scripts/embed_logo.py
+          git diff --exit-code MA3RestAPI.lua || (echo "::error::Run python3 scripts/embed_logo.py and commit MA3RestAPI.lua" && exit 1)

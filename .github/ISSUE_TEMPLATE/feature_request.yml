@@ -1,0 +1,31 @@
+name: Feature request
+description: Something it could answer or do, or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like it to do?
+      description: A new route, more in an answer, or something it could change in the show.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What's it for?
+      description: What you're building and what you'd do with it - the job it would help with, rather than how it might work.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you manage now?
+      description: A workaround, another route, OSC, or doing it by hand.
+  - type: dropdown
+    id: needs
+    attributes:
+      label: Would it change the show?
+      options:
+        - No, it only reads
+        - Yes, it creates, changes or deletes something
+        - Not sure

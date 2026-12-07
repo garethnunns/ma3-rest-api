@@ -1,0 +1,69 @@
+name: Bug report
+description: Something's not working, or a route answered wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: This is public, so leave out anything from a show you can't share. Names and numbers can be made up, as long as they show the problem.
+  - type: input
+    id: version
+    attributes:
+      label: Plugin version
+      description: '`version` in `GET /api/v1/info`, or `PLUGIN_VERSION` at the top of `MA3RestAPI.lua`.'
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: grandma3
+    attributes:
+      label: grandMA3 version
+      description: '`grandMA3` in `GET /api/v1/info`.'
+      placeholder: 2.5.1
+    validations:
+      required: true
+  - type: dropdown
+    id: running
+    attributes:
+      label: What's it running on?
+      options:
+        - onPC on Windows
+        - onPC on macOS
+        - A console
+        - A processing unit
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What's wrong?
+      description: What happened - an error, a wrong answer, the console freezing or showing a message.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: textarea
+    id: request
+    attributes:
+      label: The request
+      description: What was asked for, such as a curl command, and what came back.
+      render: shell
+      placeholder: |
+        curl "http://localhost:8089/api/v1/object?path=Patch.FixtureTypes.2&depth=2"
+        {"error": "..."}
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be made to happen again?
+      description: The show (roughly how many fixtures, which fixture types) and what you did.
+      placeholder: |
+        1. A show with about 600 fixtures
+        2. Start the plugin and allow updating
+        3. ...
+  - type: textarea
+    id: log
+    attributes:
+      label: System Monitor
+      description: Anything the plugin wrote in grandMA3's System Monitor.
+      render: text

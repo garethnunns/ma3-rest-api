@@ -1,6 +1,13 @@
 # MA3 REST API
 
-A grandMA3 plugin that serves the show over plain HTTP, so other programs can read it and, once allowed, change it. grandMA3 has no network API for its show data (OSC takes commands in, and the web remote is a picture of the screen); this plugin answers from inside MA.
+<img src="logo.svg" alt="MA3 REST API logo" width="80" align="left">
+
+### grandMA3 over plain HTTP
+[![Checks](https://github.com/garethnunns/ma3-rest-api/actions/workflows/ci.yml/badge.svg)](https://github.com/garethnunns/ma3-rest-api/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/garethnunns/ma3-rest-api)](https://github.com/garethnunns/ma3-rest-api/releases/latest) [![grandMA3](https://img.shields.io/badge/grandMA3-2.5.1-397dff)](#installing) [![Lua](https://img.shields.io/badge/Lua-5.4-000080)](MA3RestAPI.lua) [![License: MIT](https://img.shields.io/github/license/garethnunns/ma3-rest-api)](LICENSE)
+
+<br clear="left">
+
+A grandMA3 plugin that serves the show data over plain HTTP, so other programs can read it and, once allowed, change it. grandMA3 has no network API for its show data (OSC takes commands in, and the web remote is a picture of the screen); this plugin answers from inside MA.
 
 - **Reading is allowed** unless turned off. **Creating, changing and deleting are each off** until allowed on the console. A command line needs all three.
 - Plain HTTP and JSON, with CORS open, so a web page can ask it as well as a script.
@@ -8,7 +15,7 @@ A grandMA3 plugin that serves the show over plain HTTP, so other programs can re
 
 ## Installing
 
-1. Copy `MA3RestAPI.lua` and `MA3RestAPI.xml` into grandMA3's plugin library:
+1. Download `MA3RestAPI.lua` and `MA3RestAPI.xml`, or the zip of both, from the [latest release](https://github.com/garethnunns/ma3-rest-api/releases/latest), and put them in grandMA3's plugin library:
    - onPC on Windows: `C:\ProgramData\MALightingTechnology\gma3_library\datapools\plugins`
    - onPC on macOS: `~/MALightingTechnology/gma3_library/datapools/plugins`
    - A console: `grandMA3/gma3_library/datapools/plugins` on a USB stick
@@ -37,13 +44,9 @@ Everything is under `/api/v1`. Errors come back as `{"error": "..."}` with a sta
 
 Each request is answered on grandMA3's own thread, between its frames, so keep them small: the whole patch of a show of 640 fixtures took 0.66 s to answer, and the console stands still for that long.
 
-## Tests
+## Contributing
 
-`lua5.4 tests/harness.lua` runs the plugin outside grandMA3, against a small stand-in for a show, and checks each route.
-
-## Changing the logo
-
-Change `logo.svg`, render it to a 128 pixel `logo.png`, then `python3 scripts/embed_logo.py` writes it into the plugin.
+Bug reports, ideas and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) covers running the tests, changing the logo and the rest.
 
 ## Licence
 
