@@ -63,7 +63,7 @@ Commit all three together. The checks fail if the logo in the plugin doesn't mat
 
 ## Releasing
 
-1. Change `PLUGIN_VERSION` in `plugin/MA3RestAPI.lua` and `Version` in `plugin/MA3RestAPI.xml`: `0.2.0` in the Lua is `0.2.0.0` in the XML.
+1. Change `PLUGIN_VERSION` in `plugin/MA3RestAPI.lua`, `Version` in `plugin/MA3RestAPI.xml` (`0.2.0` in the Lua is `0.2.0.0` in the XML), the README's release badge and `info.version` in `docs/openapi.yaml`.
 2. Write its release notes in `docs/release-notes/0.2.0.md`: `## New`, `## Improved` and `## Fixed`, a line for each change, as someone using it would notice it. Anything people have to do first goes under `## Before updating` at the top.
 3. Commit that to `main`.
 4. Tag it and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
@@ -79,7 +79,7 @@ These keep people's shows safe, so a pull request that breaks one will be asked 
 - **Nothing changes the show unless it's been allowed.** Creating, updating, deleting and playback are each off until someone allows them on the console. A new route that changes the show needs the right permission (playback for going, stopping and faders), and anything that can do all of it, like `POST /command`, needs creating, updating and deleting.
 - **Requests stay small.** Each one is answered on grandMA3's own thread, so the console stands still while it's answered. Anything that could walk a whole show needs a limit.
 - **The API doesn't break.** Everything is under `/api/v1`. Adding a field or a route is fine; renaming or removing one, or changing what it means, needs a new API version and talking about first.
-- **Versions stay in step.** A release changes `PLUGIN_VERSION` in `plugin/MA3RestAPI.lua` and `Version` in `plugin/MA3RestAPI.xml` together.
+- **Versions stay in step.** A release changes `PLUGIN_VERSION` in `plugin/MA3RestAPI.lua`, `Version` in `plugin/MA3RestAPI.xml`, the README's release badge and the spec's `info.version` together; the release workflow refuses a tag any of them doesn't match.
 
 And for the words people read: UK English, single dashes rather than double, and plain language.
 
