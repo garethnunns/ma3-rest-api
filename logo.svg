@@ -37,7 +37,7 @@
   <g filter="url(#markGlow)" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter">
     <path d="M9,44 V25 L13,20 H17 L21,25 V44"/>
     <path d="M9,34 H21"/>
-    <path d="M27,44 V20 H34 L38,24 V30 L34,34 H27"/>
+    <path d="M28,44 V20 H35 L39,24 V30 L35,34 H28"/>
     <path d="M45,20 H55"/>
     <path d="M50,20 V44"/>
     <path d="M45,44 H55"/>
