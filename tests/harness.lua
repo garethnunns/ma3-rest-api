@@ -49,7 +49,10 @@ local function ref(n, patch)
   return obj('GeometryReference', { NAME = 'Pixel' .. n, GEOMETRY = "Beam 1 'RGB'", GRIDX = tostring(n - 1), GRIDY = '0', GRIDZ = '0', POSX = '0', POSY = '0', POSZ = '0' },
     { obj('Break', { NAME = 'Break 1 offset', DMXBREAK = '1', DMXPATCH = tostring(patch) }) })
 end
-local body = obj('Geometry', { NAME = 'Body' }, { ref(1, 2), ref(2, 5), ref(3, 8) })
+local white = obj('Beam', { NAME = 'White' })
+local whiteRef = obj('GeometryReference', { NAME = 'White1', GEOMETRY = "Beam 3 'White'", GRIDX = '3', GRIDY = '0', GRIDZ = '0' },
+  { obj('Break', { NAME = 'Break 1 offset', DMXBREAK = '1', DMXPATCH = '11' }) })
+local body = obj('Geometry', { NAME = 'Body' }, { ref(1, 2), ref(2, 5), ref(3, 8), whiteRef })
 local function channel(coarse, attribute, geometry)
   return obj('DMXChannel', { COARSE = tostring(coarse), FINE = 'None', DMXBREAK = '1', GEOMETRY = geometry },
     { obj('LogicalChannel', { ATTRIBUTE = attribute }) })
@@ -60,11 +63,12 @@ local mode = obj('DMXMode', { NAME = '10ch', NO = 1 }, {
     channel(1, 'ColorRGB_R', "Beam 1 'RGB'"),
     channel(2, 'ColorRGB_G', "Beam 1 'RGB'"),
     channel(3, 'ColorRGB_B', "Beam 1 'RGB'"),
+    channel(1, 'Dimmer', "Beam 3 'White'"),
   }),
 }, { geometry = body })
 mode._handles.dmxchannels = mode._kids[1]
 local fixtureType = obj('FixtureType', { NAME = 'Bar 3', NO = 2, MANUFACTURER = 'Test', SHORTNAME = 'Bar' },
-  { obj('Geometries', {}, { rgb, body }), obj('DMXModes', {}, { mode }) })
+  { obj('Geometries', {}, { rgb, body, white }), obj('DMXModes', {}, { mode }) })
 fixtureType._handles.dmxmodes = fixtureType._kids[2]
 fixtureType._handles.geometries = fixtureType._kids[1]
 local fixture = obj('Fixture', { NAME = 'Bar 1', FID = 101, PATCH = '3.010', BREAK1 = '3.010', POSX = '1.500', POSY = '0.000', POSZ = '4.000',
@@ -123,7 +127,7 @@ check('pixels answers', status == 200 and #body.pixels == 3, json(body))
 local p = body.pixels or {}
 check('pixel channels follow the break offsets', p[1] and p[1].r == 2 and p[1].g == 3 and p[1].b == 4 and p[3].r == 8 and p[3].b == 10, json(p))
 check('pixels carry their grid', p[2] and p[2].grid[1] == 1)
-check('pixels footprint', body.footprint == 10, tostring(body.footprint))
+check('pixels footprint takes in every referenced geometry', body.footprint == 11, tostring(body.footprint))
 
 status, body = T.answer('GET', '/api/v1/fixturetypes/9/modes/1/pixels')
 check('an unknown fixture type is 404', status == 404)

@@ -16,7 +16,7 @@ local componentHandle = select(4, ...)
 --
 -- Every route is under /api/v1. See README.md for each.
 
-local PLUGIN_VERSION = "0.1.0"
+local PLUGIN_VERSION = "0.1.1"
 local API_VERSION = 1
 local DEFAULT_PORT = 8089
 local SUPPORT = "https://github.com/garethnunns/ma3-rest-api"
@@ -491,15 +491,19 @@ end
 -- its channels moved on by the reference's break offset, and placed by the
 -- reference's grid position.
 local function modePixels(fixtureType, mode)
-    -- The colour channels, by the geometry they are on.
+    -- The colour channels, by the geometry they are on, and the highest
+    -- channel of every geometry, for the footprint.
     local byGeometry, order = {}, {}
+    local highest = {}
     local footprint, bits = 0, 8
     for _, channel in ipairs(children(prop(mode, 'DMXChannels'))) do
         local coarse = tonumber(displayProp(channel, 'COARSE'))
         local fine = tonumber(displayProp(channel, 'FINE'))
+        local on = lastGeometryName(displayProp(channel, 'GEOMETRY'))
         for _, key in ipairs({ 'COARSE', 'FINE', 'ULTRA', 'UBER' }) do
             local offset = tonumber(displayProp(channel, key))
             if offset and offset > footprint then footprint = offset end
+            if offset and on and offset > (highest[on] or 0) then highest[on] = offset end
         end
         local logical = children(channel)[1]
         local attribute = logical and displayProp(logical, 'ATTRIBUTE')
@@ -522,12 +526,17 @@ local function modePixels(fixtureType, mode)
         for _, child in ipairs(children(object)) do
             if className(child) == 'GeometryReference' then
                 local target = lastGeometryName(displayProp(child, 'GEOMETRY'))
+                local offset = 1
+                for _, brk in ipairs(children(child)) do
+                    local patch = tonumber(displayProp(brk, 'DMXPATCH'))
+                    if patch then offset = patch; break end
+                end
+                -- Whatever the geometry is (a white cell beside each pixel),
+                -- its channels here are part of the footprint.
+                if target and highest[target] and highest[target] + offset - 1 > footprint then
+                    footprint = highest[target] + offset - 1
+                end
                 if target and byGeometry[target] then
-                    local offset = 1
-                    for _, brk in ipairs(children(child)) do
-                        local patch = tonumber(displayProp(brk, 'DMXPATCH'))
-                        if patch then offset = patch; break end
-                    end
                     references[#references + 1] = {
                         geometry = target,
                         name = cleanName(prop(child, 'name')),
@@ -1277,9 +1286,12 @@ local function serve(port)
     state.running = true
     state.stop = false
     state.port = port
+    state.server = server
+    state.beat = 0
     Printf(pluginName .. ' ' .. PLUGIN_VERSION .. ': listening on port ' .. port)
 
     while not state.stop do
+        state.beat = (state.beat or 0) + 1
         local client = server:accept()
         if client then
             local ok, err = pcall(handle, client)
@@ -1294,19 +1306,29 @@ local function serve(port)
     state.running = false
     state.stop = false
     state.port = nil
+    state.server = nil
     Printf(pluginName .. ': stopped')
 end
 
-local function stopAndWait()
+-- A server that says it is running but doesn't go round its loop has gone
+-- with the plugin that ran it (its pool item deleted or imported again
+-- while it ran): its socket is closed, so the port is free for this one.
+local function clearStale()
     if not state.running then return end
-    state.stop = true
-    for _ = 1, 100 do
-        if not state.running then return end
-        coroutine.yield(IDLE_SECONDS)
+    local beat = state.beat
+    for _ = 1, 5 do
+        coroutine.yield(0.1)
+        if state.beat ~= beat or not state.running then return end
     end
+    if state.server then pcall(function() state.server:close() end) end
+    state.running = false
+    state.stop = false
+    state.server = nil
+    state.port = nil
 end
 
 local function Main(_, args)
+    clearStale()
     local allowedNow, port = readSettings()
     state.allowed = allowedNow
     local wanted = trim(args or '')
