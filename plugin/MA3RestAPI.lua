@@ -1965,6 +1965,10 @@ local function buildWindow(allowedNow, port)
         box.TextalignmentH = 'Left'
         box.Font = 'Regular20'
         box.State = allowedNow[permission] and 1 or 0
+        -- Green while ticked, its text as it was rather than yellow: a tick
+        -- box's background and text then are ActiveBackColor and ActiveTextColor.
+        box.ActiveBackColor = themeColour('Button', 'BackgroundPlease')
+        box.ActiveTextColor = box.TextColor
         if permission == 'read' then
             -- Reading is always allowed: shown ticked, and can't be changed.
             box.State = 1
@@ -1990,6 +1994,8 @@ local function buildWindow(allowedNow, port)
         return true
     end
     allBox.State = allTicked() and 1 or 0
+    allBox.ActiveBackColor = themeColour('Button', 'BackgroundPlease')
+    allBox.ActiveTextColor = allBox.TextColor
 
     -- Each button: its text, the result it gives, its icon, and whether
     -- it stands out.
