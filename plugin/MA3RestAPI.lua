@@ -1893,6 +1893,7 @@ local function buildWindow(allowedNow, port)
         { 'addresses', #lines > 0 and (#lines * 28 + 8) or 0 },
         { 'note', 44 },
         { 'port', 70 },
+        { 'allowed', 44 },
         { 'list', #PERMISSIONS * 60 + 10 },
         { 'all', 70 },
         { 'buttons', 70 },
@@ -1925,6 +1926,7 @@ local function buildWindow(allowedNow, port)
     text(at.heading, heading, running and themeColour('Global', 'SuccessText') or nil, 10, 0)
     if #lines > 0 then text(at.addresses, table.concat(lines, '\n'), nil, 0, 4) end
     text(at.note, 'Reading is always allowed. Commands need creating, updating and deleting allowed.', themeColour('Global', 'LabelText'))
+    text(at.allowed, 'Allowed requests', nil, 14, 0).Font = 'Medium20'
 
     -- Apply is only there to press once something has changed.
     local applyButton
@@ -1936,7 +1938,10 @@ local function buildWindow(allowedNow, port)
         end
         return false
     end
+    -- Every tick box, to be bold while ticked.
+    local ticks = {}
     local function refresh()
+        for _, box in ipairs(ticks) do box.Font = box.State == 1 and 'Medium20' or 'Regular20' end
         if applyButton and running then applyButton.Enabled = changed() and 'Yes' or 'No' end
     end
 
@@ -1961,14 +1966,18 @@ local function buildWindow(allowedNow, port)
         list[1][i].Size = '60'
         local box = list:Append('CheckBox')
         box.Anchors = { left = 0, right = 0, top = i - 1, bottom = i - 1 }
-        box.Text = LABELS[permission]
+        -- Under "Allowed requests", each is just its verb: Create, Read.
+        box.Text = permission:sub(1, 1):upper() .. permission:sub(2)
         box.TextalignmentH = 'Left'
         box.Font = 'Regular20'
         box.State = allowedNow[permission] and 1 or 0
-        -- Green while ticked, its text as it was rather than yellow: a tick
-        -- box's background and text then are ActiveBackColor and ActiveTextColor.
+        -- Green while ticked, its text and tick as it was rather than yellow:
+        -- a ticked box's background, text and tick are ActiveBackColor,
+        -- ActiveTextColor and SelectedIconColor.
         box.ActiveBackColor = themeColour('Button', 'BackgroundPlease')
         box.ActiveTextColor = box.TextColor
+        box.SelectedIconColor = box.TextColor
+        ticks[#ticks + 1] = box
         if permission == 'read' then
             -- Reading is always allowed: shown ticked, and can't be changed.
             box.State = 1
@@ -1984,9 +1993,8 @@ local function buildWindow(allowedNow, port)
     local allBox = frame:Append('CheckBox')
     allBox.Anchors = { left = 0, right = 0, top = at.all, bottom = at.all }
     allBox.Margin = { left = 10, right = 10, top = 5, bottom = 5 }
-    allBox.Text = 'Allow all'
+    allBox.Text = 'All'
     allBox.TextalignmentH = 'Left'
-    allBox.Font = 'Medium20'
     allBox.PluginComponent = componentHandle
     allBox.Clicked = 'MA3RestAPIAll'
     local function allTicked()
@@ -1996,6 +2004,8 @@ local function buildWindow(allowedNow, port)
     allBox.State = allTicked() and 1 or 0
     allBox.ActiveBackColor = themeColour('Button', 'BackgroundPlease')
     allBox.ActiveTextColor = allBox.TextColor
+    allBox.SelectedIconColor = allBox.TextColor
+    ticks[#ticks + 1] = allBox
 
     -- Each button: its text, the result it gives, its icon, and whether
     -- it stands out.

@@ -20,7 +20,7 @@ Seen on grandMA3 onPC 2.5.1 unless it says otherwise; every route answered the s
 - A row sized `Content` crops text over two lines: size it `Fixed` to the lines it holds.
 - Colours are the theme's, `Root().ColorTheme.ColorGroups.<group>.<name>`, given as handles: `Button.BackgroundPlease` is the green of Please, `Button.BackgroundClear` red, `Global.SuccessText` green, `Global.LabelText` grey, `Global.Bright` white.
 - A `Button`'s `Icon` is centred under its text unless `IconAlignmentH` is `Left`; then `IconOffsetH` moves it in from the edge, and the text stays put. Fonts are `Regular9` to `Regular32`, `console8` to `console32` and one `Medium20`, the nearest to bold.
-- A ticked `CheckBox` is drawn in its `ActiveBackColor` and `ActiveTextColor` (yellow), not its `BackColor` and `TextColor`.
+- A ticked `CheckBox` is drawn in its `ActiveBackColor` and `ActiveTextColor` (yellow), not its `BackColor` and `TextColor`, and its tick in `SelectedIconColor` (yellow too; `ActiveIconColor` does nothing to it).
 - A picture in the UI is a texture from `Root().GraphicsRoot.TextureCollect.Textures`. An Image from the show's pool isn't drawn as a `Texture` or `Icon`. A `Texture` appended while grandMA3 runs does load, if its `FileName` is a TGA under `GetPath(Enums.PathType.Textures)` (grandMA3's own `shared/resource/textures`, per version; a subfolder is fine): a PNG there draws nothing. Textures added that way are gone when grandMA3 restarts.
 - `Root().Interfaces` lists the computer's network interfaces, each with `Link` (`Yes` or `No`) and `NetworkIP` children with their `IP`: what the window lists it as running on.
 
