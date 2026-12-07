@@ -1892,10 +1892,10 @@ local function buildWindow(allowedNow, port)
         { 'heading', 40 },
         { 'addresses', #lines > 0 and (#lines * 28 + 8) or 0 },
         { 'port', 70 },
-        { 'allowed', 44 },
+        { 'allowed', 40 },
+        { 'note', 36 },
         { 'list', #PERMISSIONS * 60 + 10 },
         { 'all', 70 },
-        { 'note', 44 },
         { 'buttons', 70 },
     }
     local at = {}
@@ -1925,7 +1925,7 @@ local function buildWindow(allowedNow, port)
     end
     text(at.heading, heading, running and themeColour('Global', 'SuccessText') or nil, 10, 0)
     if #lines > 0 then text(at.addresses, table.concat(lines, '\n'), nil, 0, 4) end
-    text(at.note, '(Reading is always allowed. Commands need creating, updating and deleting allowed.)', themeColour('Global', 'LabelText'))
+    text(at.note, '(Reading is always allowed. Commands need creating, updating and deleting allowed.)', themeColour('Global', 'LabelText'), 0, 8)
     text(at.allowed, 'Allowed requests', nil, 14, 0).Font = 'Medium20'
 
     -- Apply is only there to press once something has changed.
@@ -1948,6 +1948,7 @@ local function buildWindow(allowedNow, port)
     portEdit.Anchors = { left = 0, right = 0, top = at.port, bottom = at.port }
     portEdit.Margin = { left = 10, right = 10, top = 5, bottom = 5 }
     portEdit.Prompt = 'Port: '
+    portEdit.Font = 'Medium20'
     portEdit.Content = tostring(port)
     portEdit.Filter = '0123456789'
     portEdit.VkPluginName = 'NumericInput'
