@@ -9,7 +9,7 @@
 
 A grandMA3 plugin that serves the show data over plain HTTP, so other programs can read it and, once allowed, change it. grandMA3 has no network API for its show data (OSC takes commands in, and the web remote is a picture of the screen); this plugin answers from inside MA.
 
-- **Reading is allowed** unless turned off. **Creating, changing and deleting are each off** until allowed on the console. A command line needs all three.
+- **Reading is allowed** unless turned off. **Creating, updating and deleting are each off** until allowed on the console. A command line needs all three.
 - Plain HTTP and JSON, with CORS open, so a web page can ask it as well as a script.
 - Tested on grandMA3 onPC 2.5.1.
 

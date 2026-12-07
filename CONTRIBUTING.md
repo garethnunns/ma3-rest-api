@@ -60,7 +60,7 @@ If you use Claude Code, `/patch`, `/minor` and `/major` do all of this up to pus
 
 These keep people's shows safe, so a pull request that breaks one will be asked to change:
 
-- **Nothing changes the show unless it's been allowed.** Creating, changing and deleting are each off until someone allows them on the console. A new route that changes the show needs the right permission, and anything that can do all three, like `POST /command`, needs all three.
+- **Nothing changes the show unless it's been allowed.** Creating, updating and deleting are each off until someone allows them on the console. A new route that changes the show needs the right permission, and anything that can do all three, like `POST /command`, needs all three.
 - **Requests stay small.** Each one is answered on grandMA3's own thread, so the console stands still while it's answered. Anything that could walk a whole show needs a limit.
 - **The API doesn't break.** Everything is under `/api/v1`. Adding a field or a route is fine; renaming or removing one, or changing what it means, needs a new API version and talking about first.
 - **Versions stay in step.** A release changes `PLUGIN_VERSION` in `MA3RestAPI.lua` and `Version` in `MA3RestAPI.xml` together.

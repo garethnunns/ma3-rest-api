@@ -137,10 +137,10 @@ status, body = T.answer('GET', '/api/v1/object?path=Patch.Nothing')
 check('a path to nothing is 404', status == 404)
 
 status, body = T.answer('PATCH', '/api/v1/object?path=Patch.FixtureTypes.1', '{"properties":{"Name":"Renamed"}}')
-check('changing is refused until allowed', status == 403, json(body))
+check('updating is refused until allowed', status == 403, json(body))
 T.state.allowed.update = true
 status, body = T.answer('PATCH', '/api/v1/object?path=Patch.FixtureTypes.1', '{"properties":{"Name":"Renamed"}}')
-check('changing once allowed', status == 200 and fixtureType._props.NAME == 'Renamed', json(body))
+check('updating once allowed', status == 200 and fixtureType._props.NAME == 'Renamed', json(body))
 status, body = T.answer('PATCH', '/api/v1/object?path=Patch.FixtureTypes.1', '{"properties":')
 check('bad JSON is 400', status == 400, json(body))
 
