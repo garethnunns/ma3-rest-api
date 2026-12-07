@@ -39,7 +39,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" \
-            --title "$GITHUB_REF_NAME" \
+            --title "MA3 REST API $GITHUB_REF_NAME" \
             --notes-file "docs/release-notes/${GITHUB_REF_NAME#v}.md" \
             --verify-tag \
             "MA3RestAPI-${GITHUB_REF_NAME#v}.zip" plugin/MA3RestAPI.lua plugin/MA3RestAPI.xml
