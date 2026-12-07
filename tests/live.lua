@@ -34,7 +34,8 @@ local function report(ok, name, detail)
 end
 
 -- A body is sent as JSON, from a file, as shells quote differently.
-local function request(method, path, body)
+-- Paths are under /api/v1, unless from says otherwise.
+local function request(method, path, body, from)
   local data = ''
   local file
   if body ~= nil then
@@ -43,7 +44,7 @@ local function request(method, path, body)
     local out = assert(io.open(file, 'wb')); out:write(MA3RestAPITest.encode(body)); out:close()
     data = string.format(' -H "Content-Type: application/json" --data-binary "@%s"', file)
   end
-  local command = string.format('curl -s -m 60 -X %s%s -w "\\n%%{http_code} %%{time_total}" "%s%s"', method, data, base, path)
+  local command = string.format('curl -s -m 60 -X %s%s -w "\\n%%{http_code} %%{time_total}" "%s%s"', method, data, from or base, path)
   local pipe = assert(io.popen(command))
   local out = pipe:read('a')
   pipe:close()
@@ -93,8 +94,8 @@ end
 local function opt(shape) shape.optional = true; return shape end
 
 -- GET a route and check it answers 200 with the shape. Answers the body.
-local function get(path, shape)
-  local status, body, ms = request('GET', path)
+local function get(path, shape, from)
+  local status, body, ms = request('GET', path, nil, from)
   if ms > SLOW_MS then slow[#slow + 1] = path .. ' ' .. ms .. ' ms' end
   if status ~= 200 then report(false, 'GET ' .. path, 'answered ' .. status); return nil end
   local problem = check(body, shape, 'answer')
@@ -118,6 +119,11 @@ local SEQUENCE = { no = 'number', name = 'string', href = 'string', cueCount = '
 local OBJECT = { class = 'string', name = 'string?', addr = 'string?', path = 'string?', childCount = 'number', properties = 'table?', children = opt({ list = { class = 'string', childCount = 'number' } }) }
 local TIMING = { inFade = 'number?', outFade = 'number?', inDelay = 'number?', outDelay = 'number?' }
 local MEDIA = poolItem({ fileName = 'string?', fileSize = 'string?', source = 'string?' })
+
+-- The root, and /api/v1 itself: where the docs are.
+local WELCOME = { name = 'string', version = 'string', api = 'number', docs = 'string', info = 'string' }
+get('', WELCOME)
+get('/', WELCOME, url:gsub('/+$', ''))
 
 -- Info first: it says what's allowed.
 local info = get('/info', { name = 'string', version = 'string', api = 'number', grandMA3 = 'string',

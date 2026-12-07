@@ -213,6 +213,10 @@ local function json(v) return T.encode(v) end
 T.state.allowed = { read = true, create = false, update = false, delete = false, playback = false }
 
 local status, body = T.answer('GET', '/api/v1/info')
+for _, path in ipairs({ '/', '/api/v1', '/api/v1/' }) do
+  local s, b = T.answer('GET', path)
+  check('GET ' .. path .. ' says where the docs are', s == 200 and b.name == 'MA3 REST API' and b.docs:match('^https://') and b.info == '/api/v1/info', json(b))
+end
 check('info answers', status == 200 and body.name == 'MA3 REST API' and body.api == 1, json(body))
 check('info says what is allowed', body.allowed.read == true and body.allowed.delete == false and body.allowed.playback == false)
 T.state.allowed.read = false

@@ -1499,6 +1499,18 @@ local function info()
     }
 end
 
+-- What answers at the root, for whoever finds the port: where the docs are.
+local DOCS_URL = 'https://garethnunns.github.io/ma3-rest-api/'
+local function welcome()
+    return {
+        name = 'MA3 REST API',
+        version = PLUGIN_VERSION,
+        api = API_VERSION,
+        docs = DOCS_URL,
+        info = '/api/v1/info',
+    }
+end
+
 local function depthOf(query, default)
     local depth = tonumber(query.depth) or default
     if depth < 0 then depth = 0 end
@@ -1535,6 +1547,8 @@ end
 
 -- [method, pattern, permission, handler(query, body, captures...)]
 local routes = {
+    { 'GET', '^/$', nil, function() return welcome() end },
+    { 'GET', '^/api/v1/?$', nil, function() return welcome() end },
     { 'GET', '^/api/v1/info$', nil, function() return info() end },
     { 'GET', '^/api/v1/object$', 'read', function(query) return readObject(query) end },
     { 'GET', '^/api/v1/patch$', 'read', function(query) return patchFixtures(query) end },

@@ -60,6 +60,19 @@ tags:
     description: Anything typed on the command line. Needs creating, updating and deleting all allowed.
 
 paths:
+  /:
+    get:
+      tags: [Info]
+      operationId: getWelcome
+      summary: Where the docs are
+      description: The same answers at the root of the port, outside `/api/v1`, for someone who opens the address in a browser.
+      responses:
+        '200':
+          description: The plugin and where its docs are
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Welcome' }
+
   /info:
     get:
       tags: [Info]
@@ -1424,6 +1437,15 @@ components:
         no: { type: integer }
         name: { type: string }
         href: { $ref: '#/components/schemas/Href' }
+
+    Welcome:
+      type: object
+      properties:
+        name: { type: string, example: MA3 REST API }
+        version: { type: string, description: 'The plugin''s version.', example: 0.1.1 }
+        api: { type: integer, example: 1 }
+        docs: { type: string, description: The API docs., example: 'https://garethnunns.github.io/ma3-rest-api/' }
+        info: { type: string, description: Where to ask what's allowed., example: /api/v1/info }
 
     Info:
       type: object
