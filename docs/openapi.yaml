@@ -6,7 +6,7 @@ info:
   description: |
     A grandMA3 plugin that serves the show over plain HTTP, so other programs can read it and, once allowed, change it.
 
-    **What's allowed is set on the console.** Reading is allowed unless turned off. Creating, updating and deleting are each off until allowed in the plugin's window; a command line needs all three. Anything not allowed answers `403`.
+    **What's allowed is set on the console.** Reading is allowed unless turned off. Creating, updating, deleting and playback are each off until allowed in the plugin's window; a command line needs creating, updating and deleting. Anything not allowed answers `403`.
 
     **Everything is under `/api/v1`**, with CORS open, so a web page can ask it as well as a script. Ask `GET /info` first: it says the plugin's version and what's allowed.
 
@@ -48,6 +48,10 @@ tags:
     description: Fixtures, fixture types and where their pixels are.
   - name: Objects
     description: Any object by its address or a dotted path from the root. `/show` is usually easier.
+  - name: Control
+    description: >-
+      Going, pausing and stopping sequences, executors, timecodes and timers, running macros, and
+      setting faders. Each needs playback allowed, and runs the command an operator would type.
   - name: Commands
     description: Anything typed on the command line. Needs creating, updating and deleting all allowed.
 
@@ -525,6 +529,316 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Timer' }
 
+  /sequences/{no}/go:
+    post:
+      tags: [Control]
+      operationId: sequenceGo
+      summary: Go to its next cue
+      description: Needs playback allowed. Runs `Go+ Sequence <no>`, as an operator would.
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sequences/{no}/goback:
+    post:
+      tags: [Control]
+      operationId: sequenceGoBack
+      summary: Go back a cue
+      description: Needs playback allowed. Runs `Go- Sequence <no>`, as an operator would.
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sequences/{no}/pause:
+    post:
+      tags: [Control]
+      operationId: sequencePause
+      summary: Pause it
+      description: Needs playback allowed. Runs `Pause Sequence <no>`, as an operator would.
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sequences/{no}/off:
+    post:
+      tags: [Control]
+      operationId: sequenceOff
+      summary: Turn it off
+      description: Needs playback allowed. Runs `Off Sequence <no>`, as an operator would.
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sequences/{no}/goto:
+    post:
+      tags: [Control]
+      operationId: sequenceGoto
+      summary: Go to a cue
+      description: Needs playback allowed. Runs `Goto Sequence <no> Cue <cue>`, as an operator would.
+      parameters:
+        - $ref: '#/components/parameters/no'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cue]
+              properties:
+                cue: { type: number, description: The cue's number. }
+            example: { cue: 1.5 }
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sequences/{no}/fader:
+    post:
+      tags: [Control]
+      operationId: sequenceFader
+      summary: Set one of its faders
+      description: Needs playback allowed. The master fader unless `fader` names another.
+      parameters:
+        - $ref: '#/components/parameters/no'
+      requestBody: { $ref: '#/components/requestBodies/Fader' }
+      responses:
+        '200': { $ref: '#/components/responses/FaderSet' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /pages/{page}/executors/{executor}/go:
+    post:
+      tags: [Control]
+      operationId: executorGo
+      summary: Go to its next cue
+      description: Needs playback allowed. Runs `Go+ Page <page>.<executor>`, as an operator would.
+      parameters:
+        - name: page
+          in: path
+          required: true
+          description: The page's number.
+          schema: { type: integer }
+        - name: executor
+          in: path
+          required: true
+          description: The executor's number on the page (101 and up).
+          schema: { type: integer }
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /pages/{page}/executors/{executor}/goback:
+    post:
+      tags: [Control]
+      operationId: executorGoBack
+      summary: Go back a cue
+      description: Needs playback allowed. Runs `Go- Page <page>.<executor>`, as an operator would.
+      parameters:
+        - name: page
+          in: path
+          required: true
+          description: The page's number.
+          schema: { type: integer }
+        - name: executor
+          in: path
+          required: true
+          description: The executor's number on the page (101 and up).
+          schema: { type: integer }
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /pages/{page}/executors/{executor}/pause:
+    post:
+      tags: [Control]
+      operationId: executorPause
+      summary: Pause it
+      description: Needs playback allowed. Runs `Pause Page <page>.<executor>`, as an operator would.
+      parameters:
+        - name: page
+          in: path
+          required: true
+          description: The page's number.
+          schema: { type: integer }
+        - name: executor
+          in: path
+          required: true
+          description: The executor's number on the page (101 and up).
+          schema: { type: integer }
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /pages/{page}/executors/{executor}/off:
+    post:
+      tags: [Control]
+      operationId: executorOff
+      summary: Turn it off
+      description: Needs playback allowed. Runs `Off Page <page>.<executor>`, as an operator would.
+      parameters:
+        - name: page
+          in: path
+          required: true
+          description: The page's number.
+          schema: { type: integer }
+        - name: executor
+          in: path
+          required: true
+          description: The executor's number on the page (101 and up).
+          schema: { type: integer }
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /pages/{page}/executors/{executor}/fader:
+    post:
+      tags: [Control]
+      operationId: executorFader
+      summary: Set one of its faders
+      description: Needs playback allowed. The master fader unless `fader` names another.
+      parameters:
+        - name: page
+          in: path
+          required: true
+          description: The page's number.
+          schema: { type: integer }
+        - name: executor
+          in: path
+          required: true
+          description: The executor's number on the page (101 and up).
+          schema: { type: integer }
+      requestBody: { $ref: '#/components/requestBodies/Fader' }
+      responses:
+        '200': { $ref: '#/components/responses/FaderSet' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /masters/{pool}/{no}/fader:
+    post:
+      tags: [Control]
+      operationId: masterFader
+      summary: Set a master
+      description: Needs playback allowed.
+      parameters:
+        - name: pool
+          in: path
+          required: true
+          description: Which masters, as `GET /masters` names them.
+          schema: { type: string, enum: [grand, speed, playback, timing, selected] }
+        - $ref: '#/components/parameters/no'
+      requestBody: { $ref: '#/components/requestBodies/MasterFader' }
+      responses:
+        '200': { $ref: '#/components/responses/FaderSet' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /timecodes/{no}/go:
+    post:
+      tags: [Control]
+      operationId: timecodeGo
+      summary: Play it
+      description: Needs playback allowed. Runs `Go+ Timecode <no>`, as an operator would.
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /timecodes/{no}/pause:
+    post:
+      tags: [Control]
+      operationId: timecodePause
+      summary: Pause it
+      description: Needs playback allowed. Runs `Pause Timecode <no>`, as an operator would.
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /timecodes/{no}/off:
+    post:
+      tags: [Control]
+      operationId: timecodeOff
+      summary: Stop it
+      description: Needs playback allowed. Runs `Off Timecode <no>`, as an operator would.
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /timers/{no}/go:
+    post:
+      tags: [Control]
+      operationId: timerGo
+      summary: Start it
+      description: Needs playback allowed. Runs `Go+ Timer <no>`, as an operator would.
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /timers/{no}/pause:
+    post:
+      tags: [Control]
+      operationId: timerPause
+      summary: Pause it
+      description: Needs playback allowed. Runs `Pause Timer <no>`, as an operator would.
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /timers/{no}/off:
+    post:
+      tags: [Control]
+      operationId: timerOff
+      summary: Stop it
+      description: Needs playback allowed. Runs `Off Timer <no>`, as an operator would.
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /macros/{no}/go:
+    post:
+      tags: [Control]
+      operationId: macroGo
+      summary: Run it
+      description: Needs playback allowed. Runs `Go+ Macro <no>`, as an operator would.
+      parameters:
+        - $ref: '#/components/parameters/no'
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /patch:
     get:
       tags: [Patch]
@@ -732,6 +1046,30 @@ components:
       schema: { type: integer, default: 2000 }
 
   requestBodies:
+    Fader:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [value]
+            properties:
+              value: { type: number, minimum: 0, maximum: 100 }
+              fader:
+                type: string
+                enum: [master, x, temp, rate, speed, crossfade]
+                default: master
+          example: { value: 50, fader: master }
+    MasterFader:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [value]
+            properties:
+              value: { type: number, minimum: 0, maximum: 100 }
+          example: { value: 50 }
     Properties:
       required: true
       content:
@@ -746,6 +1084,24 @@ components:
             example: { properties: { Name: Wash 1 } }
 
   responses:
+    Ran:
+      description: What it ran, and grandMA3's answer
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              command: { type: string, example: 'Go+ Sequence 7' }
+              result: { type: string, example: Ok }
+    FaderSet:
+      description: The fader and where it is now, 0 to 100
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              fader: { type: string, example: master }
+              value: { type: number, example: 50 }
     BadRequest:
       description: A request it can't read, or grandMA3 refused it
       content:
@@ -798,6 +1154,7 @@ components:
             create: { type: boolean }
             update: { type: boolean }
             delete: { type: boolean }
+            playback: { type: boolean }
 
     Object:
       type: object
@@ -1016,9 +1373,9 @@ components:
       description: A fixture or subfixture of a group, in the group's order.
       properties:
         fid: { type: integer, description: Its fixture ID; a subfixture (a pixel) has none. }
-        cid: { type: string, description: Its channel ID, if it has one. }
+        cid: { type: string, description: 'Its channel ID, if it has one.' }
         name: { type: string }
-        href: { type: string, description: The fixture, under /show. }
+        href: { type: string, description: 'The fixture, under /show.' }
         grid:
           type: object
           description: Its place in the group's selection grid.
