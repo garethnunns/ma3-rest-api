@@ -109,12 +109,55 @@ function Object:HasActivePlayback() return rawget(self, '_running') or false end
 function Object:GetFader() return rawget(self, '_fader') end
 -- Pools hold only what is in them: sequence 12 is the second child.
 local sequences = obj('Sequences', { NAME = 'Sequences', NO = 7 }, { running, stopped })
-local page = obj('Page', { NAME = 'Main', NO = 1 })
+-- Pools as grandMA3 has them, an object or two in each.
+local image = obj('UserImage', { NAME = 'Logo', NO = 1 })
+local images = obj('Images', { NAME = 'Images', NO = 3 }, { image })
+local mediaPools = obj('MediaPools', { NAME = 'MediaPools', NO = 2 }, { images })
+local appearance = obj('Appearance', { NAME = 'Orange', NO = 5, COLOR = '1.0000000000,0.5000000000,0.0000000000,1.0000000000',
+  IMAGERGBA = 'ff8000ff', BACKRGBA = 'None', IMAGEMODE = 'Bar', IMAGE = image })
+local appearancesPool = obj('Appearances', { NAME = 'Appearances', NO = 4 }, { appearance })
+local grand = obj('MasterPoolGrand', { NAME = 'Grand', NO = 2 }, { obj('MasterGrand', { NAME = 'Master', NO = 1, NORMEDVALUE = 75 }) })
+local mastersPool = obj('Masters', { NAME = 'Masters', NO = 13 }, { grand })
+
+local macro = obj('Macro', { NAME = 'Song start', NO = 3, APPEARANCE = appearance, NOTE = '' }, {
+  obj('MacroLine', { NO = 1, COMMAND = 'SetGlobalVariable SONG "A"', WAIT = 'Follow', ENABLED = 'Yes' }),
+  obj('MacroLine', { NO = 2, COMMAND = 'Go+ Sequence 7', WAIT = '0.10', ENABLED = 'No' }),
+})
+local macrosPool = obj('Macros', { NAME = 'Macros', NO = 9 }, { macro })
+local groupsPool = obj('Groups', { NAME = 'Groups', NO = 6 }, { obj('Group', { NAME = 'Wash', NO = 161, NOTE = 'all of them' }) })
+local colourPresets = obj('Presets', { NAME = 'Color', NO = 4 }, { obj('Preset', { NAME = 'Red', NO = 11 }), obj('Preset', { NAME = 'Blue', NO = 12 }) })
+local presetPoolsPool = obj('PresetPools', { NAME = 'PresetPools', NO = 5 }, { colourPresets })
+local executor = obj('Executor', { NAME = "Executor 101 : Sequence 7 'Song'", NO = 101, OBJECT = running, KEYPRESS = 'Go+', FADER = 'Master' })
+rawset(executor, '_fader', 80.0)
+local page = obj('Page', { NAME = 'Main', NO = 1 }, { executor })
 local pages = obj('Pages', { NAME = 'Pages', NO = 13 }, { page })
-local pool = obj('Pool', { NAME = 'Default', NO = 1 }, { sequences, pages }, { sequences = sequences, pages = pages })
+local timersPool = obj('Timers', { NAME = 'Timers', NO = 16 }, {
+  obj('Timer', { NAME = 'Changeover', NO = 25, TIMERMODE = 'Countdown', ELAPSEDTIME = '0.00', REMAININGTIME = '2:00.00', COUNTDOWNDURATION = '2:00.00' }),
+})
+-- A timecode: a marker track, then a track driving the running sequence,
+-- its events (out of order, as they can be) under a time range and sub-track.
+local function event(time, name, cueObject) return obj('CmdEvent', { NAME = name, TIME = time, CUEDESTINATION = cueObject }, {}, { cuedestination = cueObject }) end
+local track = obj('Track', { NAME = 'Song - Sequence', NO = 1, TARGET = running }, {
+  obj('TimeRange', { NAME = 'TimeRange 1' }, {
+    obj('CmdSubTrack', { NAME = 'CmdSubTrack 1', NO = 1 }, {
+      event(12.5, 'Go+', cueOneAndAHalf), event(0.5, 'Go+', running._kids[3]), event(20, 'Off'),
+    }),
+  }),
+}, { target = running })
+local timecode = obj('Timecode', { NAME = 'Song', NO = 5, RAWOFFSETTCSLOT = 16777216 * 10, FRAMEREADOUT = 'S1<30 fps>' }, {
+  obj('TrackGroup', { NAME = 'TRACK', NO = 1 }, { obj('MarkerTrack', { NAME = 'Marker', NO = 0 }), track }),
+})
+local timecodesPool = obj('Timecodes', { NAME = 'Timecodes', NO = 15 }, { timecode })
+
+local pool = obj('Pool', { NAME = 'Default', NO = 1 }, { presetPoolsPool, groupsPool, sequences, macrosPool, pages, timecodesPool, timersPool }, {
+  sequences = sequences, pages = pages, macros = macrosPool, groups = groupsPool, presetpools = presetPoolsPool,
+  timecodes = timecodesPool, timers = timersPool,
+})
 local dataPools = obj('DataPools', { NAME = 'DataPools', NO = 14 }, { pool })
 
-local showData = obj('ShowData', { NAME = 'ShowData' }, { patch, dataPools }, { livepatch = patch, datapools = dataPools })
+local showData = obj('ShowData', { NAME = 'ShowData' }, { mediaPools, appearancesPool, patch, mastersPool, dataPools }, {
+  livepatch = patch, datapools = dataPools, appearances = appearancesPool, masters = mastersPool, mediapools = mediaPools,
+})
 local root = obj('Root', { NAME = 'Root' }, { showData }, { showdata = showData })
 
 -- grandMA3's globals, as far as the plugin uses them.
@@ -125,6 +168,7 @@ function Patch() return patch end
 function DataPool() return pool end
 function SelectedSequence() return running end
 function CurrentExecPage() return page end
+function SelectedTimecode() return timecode end
 function Version() return '2.5.1.0' end
 function FromAddr(text)
   local o = root
@@ -201,8 +245,10 @@ check('deleting', status == 200 and #patch._kids[1]._kids == 1, json(body))
 
 status, body = T.answer('GET', '/api/v1/show?props=0')
 check('show is ShowData', status == 200 and body.class == 'ShowData' and body.href == '/api/v1/show', json(body))
-check('show names its own children by name', body.children and body.children[1].href == '/api/v1/show/LivePatch'
-  and body.children[2].href == '/api/v1/show/DataPools', json(body.children))
+local hrefs = {}
+for _, child in ipairs(body.children or {}) do hrefs[child.name] = child.href end
+check('show names its own children by name', hrefs.LivePatch == '/api/v1/show/LivePatch' and hrefs.DataPools == '/api/v1/show/DataPools'
+  and hrefs.Masters == '/api/v1/show/Masters', json(body.children))
 status, body = T.answer('GET', '/api/v1/show/DataPool/Sequences/12?depth=0')
 check('a number in a path is the pool number, not the place', status == 200 and body.name == 'Sequence 12', json(body))
 status, body = T.answer('GET', '/api/v1/show/DataPools/Default/Sequences/7/1.5?props=0')
@@ -256,6 +302,74 @@ status, body = T.answer('GET', '/api/v1/playback')
 check('playback lists what is running', status == 200 and #body.running == 1 and body.running[1].no == 7, json(body))
 check('playback names the selected sequence and page', body.selectedSequence and body.selectedSequence.no == 7
   and body.page and body.page.name == 'Main' and body.page.href == '/api/v1/show/DataPools/1/Pages/1', json(body))
+
+-- Timecodes --------------------------------------------------------------------
+
+status, body = T.answer('GET', '/api/v1/timecodes')
+local tc = body.timecodes and body.timecodes[1] or {}
+check('timecodes lists them, with the one selected', status == 200 and body.selectedTimecode == 5 and tc.no == 5 and tc.name == 'Song', json(body))
+check('a timecode\'s offset in seconds', tc.offsetSeconds == 10 and tc.frameReadout == 'S1<30 fps>', json(tc))
+local tracks = tc.tracks or {}
+check('a timecode\'s tracks, keyed by group and track', #tracks == 2 and tracks[1].key == '1.1' and tracks[2].key == '1.2' and tracks[1].target == nil, json(tracks))
+check('a track\'s target, events and cues', tracks[2] and tracks[2].target.no == 7 and tracks[2].target.href == '/api/v1/show/DataPools/1/Sequences/7'
+  and tracks[2].eventCount == 3 and tracks[2].cueCount == 2, json(tracks[2]))
+status, body = T.answer('GET', '/api/v1/timecodes/5')
+check('one timecode', status == 200 and body.no == 5 and #body.tracks == 2, json(body))
+status, body = T.answer('GET', '/api/v1/timecodes/5/tracks/1.2/events')
+local ev = body.events or {}
+check('a track\'s events, in time order', status == 200 and #ev == 3 and ev[1].timeSeconds == 0.5 and ev[2].timeSeconds == 12.5 and ev[3].timeSeconds == 20, json(body))
+check('an event\'s token and cue', ev[2] and ev[2].token == 'Go+' and ev[2].cue.number == 1.5 and ev[2].cue.name == 'Chorus'
+  and ev[2].cue.href == '/api/v1/show/DataPools/1/Sequences/7/1.5', json(ev[2]))
+check('an event that fires no cue has none', ev[3] and ev[3].token == 'Off' and ev[3].cue == nil, json(ev[3]))
+check('events say the offset and target', body.offsetSeconds == 10 and body.target and body.target.name == 'Song', json(body))
+status, body = T.answer('GET', '/api/v1/timecodes/5/tracks/9.9/events')
+check('an unknown track is 404', status == 404, json(body))
+status, body = T.answer('GET', '/api/v1/timecodes/6')
+check('an unknown timecode is 404', status == 404, json(body))
+
+-- The pools ----------------------------------------------------------------------
+
+status, body = T.answer('GET', '/api/v1/appearances')
+local ap = body.appearances and body.appearances[1] or {}
+check('appearances with their colours', status == 200 and ap.no == 5 and ap.color.r == 1 and ap.color.g == 0.5 and ap.color.hex == '#FF8000FF'
+  and ap.imageColor == '#FF8000FF' and ap.backColor == nil and ap.imageMode == 'Bar', json(ap))
+check('an appearance\'s image', ap.image and ap.image.name == 'Logo' and ap.image.href == '/api/v1/show/MediaPools/Images/1', json(ap.image))
+
+status, body = T.answer('GET', '/api/v1/macros')
+local mc = body.macros and body.macros[1] or {}
+check('macros with their line counts and appearance', status == 200 and mc.no == 3 and mc.lineCount == 2 and mc.appearance.name == 'Orange', json(body))
+status, body = T.answer('GET', '/api/v1/macros/3')
+check('a macro\'s lines', status == 200 and #body.lines == 2 and body.lines[1].command == 'SetGlobalVariable SONG "A"' and body.lines[2].wait == '0.10'
+  and body.lines[2].enabled == false, json(body))
+status, body = T.answer('GET', '/api/v1/macros/4')
+check('an unknown macro is 404', status == 404)
+
+status, body = T.answer('GET', '/api/v1/groups')
+check('groups', status == 200 and body.groups[1].no == 161 and body.groups[1].note == 'all of them', json(body))
+
+status, body = T.answer('GET', '/api/v1/presets')
+check('preset pools with their counts', status == 200 and body.pools[1].name == 'Color' and body.pools[1].count == 2, json(body))
+status, body = T.answer('GET', '/api/v1/presets/Color')
+check('a preset pool by name', status == 200 and #body.presets == 2 and body.presets[1].name == 'Red'
+  and body.presets[1].href == '/api/v1/show/DataPools/1/PresetPools/4/11', json(body))
+status, body = T.answer('GET', '/api/v1/presets/4')
+check('a preset pool by number', status == 200 and body.name == 'Color', json(body))
+status, body = T.answer('GET', '/api/v1/presets/Gobo')
+check('an unknown preset pool is 404', status == 404)
+
+status, body = T.answer('GET', '/api/v1/pages')
+check('pages with their executor counts', status == 200 and body.pages[1].no == 1 and body.pages[1].executorCount == 1, json(body))
+status, body = T.answer('GET', '/api/v1/pages/1')
+local ex = body.executors and body.executors[1] or {}
+check('a page\'s executors', status == 200 and ex.no == 101 and ex.id == '1.101' and ex.object.class == 'Sequence' and ex.object.no == 7, json(ex))
+check('an executor\'s fader, key and whether it runs', ex.fader == 80 and ex.key == 'Go+' and ex.faderFunction == 'Master' and ex.running == true, json(ex))
+
+status, body = T.answer('GET', '/api/v1/timers')
+local tm = body.timers and body.timers[1] or {}
+check('timers, their times as shown', status == 200 and tm.no == 25 and tm.mode == 'Countdown' and tm.remaining == '2:00.00' and tm.countdown == '2:00.00', json(tm))
+
+status, body = T.answer('GET', '/api/v1/masters')
+check('masters by pool, with their values', status == 200 and body.grand and body.grand[1].name == 'Master' and body.grand[1].value == 75, json(body))
 
 status, body = T.answer('PUT', '/api/v1/info')
 check('a method a path has not got is 405', status == 405)

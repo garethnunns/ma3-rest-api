@@ -913,6 +913,279 @@ local function playback()
 end
 
 
+-- Pools --------------------------------------------------------------------
+
+-- grandMA3's own value of a property, without the display role: numbers,
+-- booleans, and other objects as handles.
+local function native(object, name)
+    local ok, value = pcall(function() return object:Get(name) end)
+    if ok then return value end
+    return nil
+end
+
+-- Another object, as an answer links to it.
+local function ref(object)
+    if not isHandle(object) then return nil end
+    return { class = className(object), no = poolNo(object), name = trim(cleanName(prop(object, 'name'))), href = showHref(object) }
+end
+
+-- What every pool item has: its number, name, href, appearance and note.
+-- A pool's href is worked out once and passed in.
+local function poolItem(object, poolHref)
+    local no = poolNo(object)
+    local note = displayProp(object, 'Note')
+    local appearance = native(object, 'Appearance')
+    return {
+        no = no,
+        name = trim(cleanName(prop(object, 'name'))),
+        href = (poolHref and no) and (poolHref .. '/' .. no) or showHref(object),
+        appearance = isHandle(appearance) and { no = poolNo(appearance), name = trim(cleanName(prop(appearance, 'name'))) } or nil,
+        note = note ~= '' and note or nil,
+    }
+end
+
+-- Every item of a pool, each from poolItem and then `add`, if given.
+local function poolList(pool, add)
+    local list = array()
+    local href = showHref(pool)
+    for _, object in ipairs(children(pool)) do
+        local item = poolItem(object, href)
+        if add then add(item, object) end
+        list[#list + 1] = item
+    end
+    return list
+end
+
+local function findIn(pool, no, what)
+    local object = pool and childByNumber(pool, tonumber(no))
+    if not object then error({ status = 404, message = 'No ' .. what .. ' ' .. tostring(no) }, 0) end
+    return object
+end
+
+-- "1.0000000000,0.5000000000,0,1" as r, g, b and a from 0 to 1, with its hex.
+local function colour(text)
+    if not text then return nil end
+    local parts = {}
+    for value in tostring(text):gmatch('[^,]+') do parts[#parts + 1] = tonumber(value) end
+    if #parts < 3 then return nil end
+    local a = parts[4] or 1
+    local function byte(v) return math.floor(math.max(0, math.min(1, v)) * 255 + 0.5) end
+    return {
+        r = parts[1], g = parts[2], b = parts[3], a = a,
+        hex = string.format('#%02X%02X%02X%02X', byte(parts[1]), byte(parts[2]), byte(parts[3]), byte(a)),
+    }
+end
+
+-- "FF8000FF" as "#FF8000FF"; "None" as nothing.
+local function hexColour(text)
+    if not text or not tostring(text):match('^%x%x%x%x%x%x%x%x$') then return nil end
+    return '#' .. tostring(text):upper()
+end
+
+local function appearances()
+    return { appearances = poolList(ShowData().Appearances, function(item, appearance)
+        item.appearance = nil
+        item.color = colour(displayProp(appearance, 'Color'))
+        item.image = ref(native(appearance, 'Image'))
+        item.imageColor = hexColour(displayProp(appearance, 'ImageRGBA'))
+        item.backColor = hexColour(displayProp(appearance, 'BackRGBA'))
+        item.imageMode = displayProp(appearance, 'ImageMode')
+    end) }
+end
+
+local function macros()
+    return { macros = poolList(DataPool().Macros, function(item, macro) item.lineCount = childCount(macro) end) }
+end
+
+local function macro(no)
+    local object = findIn(DataPool().Macros, no, 'macro')
+    local item = poolItem(object)
+    local lines = array()
+    for _, line in ipairs(children(object)) do
+        lines[#lines + 1] = {
+            no = poolNo(line),
+            command = displayProp(line, 'Command'),
+            wait = displayProp(line, 'Wait'),
+            enabled = yes(line, 'Enabled'),
+        }
+    end
+    item.lines = lines
+    return item
+end
+
+local function groups()
+    return { groups = poolList(DataPool().Groups) }
+end
+
+local function presetPools()
+    return { pools = poolList(DataPool().PresetPools, function(item, pool) item.count = #children(pool) end) }
+end
+
+-- A preset pool by number (4) or name (Color).
+local function presets(which)
+    local pools = DataPool().PresetPools
+    local pool = tonumber(which) and childByNumber(pools, tonumber(which)) or childByName(pools, which)
+    if not pool then error({ status = 404, message = 'No preset pool ' .. tostring(which) }, 0) end
+    local item = poolItem(pool)
+    item.presets = poolList(pool)
+    return item
+end
+
+-- An executor is on a page; the answer gives what it runs, its fader and
+-- what its key and fader do.
+local function describeExecutor(executor, pageNo)
+    local object = native(executor, 'Object')
+    if not isHandle(object) then object = prop(executor, 'Object') end
+    local no = poolNo(executor)
+    return {
+        no = no,
+        id = (pageNo and no) and (pageNo .. '.' .. no) or nil,
+        object = ref(object),
+        running = isHandle(object) and className(object) == 'Sequence' and (call(object, 'HasActivePlayback') and true or false) or nil,
+        fader = call(executor, 'GetFader', {}),
+        key = displayProp(executor, 'KeyPress'),
+        faderFunction = displayProp(executor, 'Fader'),
+    }
+end
+
+local function pages()
+    return { pages = poolList(DataPool().Pages, function(item, page) item.executorCount = #children(page) end) }
+end
+
+local function page(no)
+    local object = findIn(DataPool().Pages, no, 'page')
+    local item = poolItem(object)
+    local executors = array()
+    for _, executor in ipairs(children(object)) do executors[#executors + 1] = describeExecutor(executor, item.no) end
+    item.executors = executors
+    return item
+end
+
+-- Times as the timer shows them: its own numbers aren't always seconds
+-- (one counting down from 2:00.00 says 2), so they're left as shown.
+local function timers()
+    return { timers = poolList(DataPool().Timers, function(item, timer)
+        item.mode = displayProp(timer, 'TimerMode')
+        item.elapsed = trim(displayProp(timer, 'ElapsedTime'))
+        item.remaining = trim(displayProp(timer, 'RemainingTime'))
+        item.countdown = trim(displayProp(timer, 'CountdownDuration'))
+    end) }
+end
+
+-- The masters, by the pool they're in: grand, speed, playback, timing and
+-- selected, each with its value from 0 to 100.
+local function masters()
+    local answer = {}
+    for _, pool in ipairs(children(ShowData().Masters)) do
+        local key = (trim(cleanName(prop(pool, 'name'))) or ''):lower()
+        if key ~= '' then
+            answer[key] = poolList(pool, function(item, master)
+                item.value = numberProp(master, 'NormedValue')
+            end)
+        end
+    end
+    return answer
+end
+
+
+-- Timecodes ----------------------------------------------------------------
+--
+-- A Timecode holds track groups, each of tracks; a track drives a target
+-- (a sequence, say) and holds time ranges, each of sub-tracks of events.
+-- Lists only count events, as CueLinker's plugin does: a show can have
+-- thousands, and the events are asked for a track at a time.
+
+-- grandMA3 keeps times as 2^24 ticks a second.
+local TICKS_PER_SECOND = 16777216
+
+local function offsetSeconds(timecode)
+    return (tonumber(native(timecode, 'RawOffsetTCSlot')) or 0) / TICKS_PER_SECOND
+end
+
+local function trackEvents(track)
+    local events = {}
+    for _, timeRange in ipairs(children(track)) do
+        for _, subTrack in ipairs(children(timeRange)) do
+            for _, event in ipairs(children(subTrack)) do
+                if prop(event, 'time') ~= nil then events[#events + 1] = event end
+            end
+        end
+    end
+    return events
+end
+
+local function trackEventCount(track)
+    local count = 0
+    for _, timeRange in ipairs(children(track)) do
+        for _, subTrack in ipairs(children(timeRange)) do count = count + childCount(subTrack) end
+    end
+    return count
+end
+
+local function describeTimecode(timecode, poolHref)
+    local item = poolItem(timecode, poolHref)
+    local tracks = array()
+    for groupIndex, group in ipairs(children(timecode)) do
+        for trackIndex, track in ipairs(children(group)) do
+            local target = prop(track, 'target')
+            local isSequence = isHandle(target) and className(target) == 'Sequence'
+            tracks[#tracks + 1] = {
+                key = groupIndex .. '.' .. trackIndex,
+                group = trim(cleanName(prop(group, 'name'))),
+                name = trim(cleanName(prop(track, 'name'))),
+                target = ref(target),
+                eventCount = trackEventCount(track),
+                cueCount = isSequence and #cueList(target) or nil,
+            }
+        end
+    end
+    item.offsetSeconds = offsetSeconds(timecode)
+    item.frameReadout = displayProp(timecode, 'FrameReadout')
+    item.tracks = tracks
+    return item
+end
+
+local function timecodesList()
+    local pool = DataPool().Timecodes
+    local href = showHref(pool)
+    local list = array()
+    for _, timecode in ipairs(children(pool)) do list[#list + 1] = describeTimecode(timecode, href) end
+    local selected
+    if SelectedTimecode then
+        local ok, value = pcall(SelectedTimecode)
+        if ok then selected = value end
+    end
+    return { selectedTimecode = isHandle(selected) and poolNo(selected) or nil, timecodes = list }
+end
+
+local function findTrack(timecode, key)
+    local groupIndex, trackIndex = tostring(key):match('^(%d+)%.(%d+)$')
+    local group = groupIndex and children(timecode)[tonumber(groupIndex)]
+    local track = group and children(group)[tonumber(trackIndex)]
+    if not track then error({ status = 404, message = 'No track ' .. tostring(key) .. ' in timecode ' .. tostring(poolNo(timecode)) }, 0) end
+    return track
+end
+
+local function timecodeEvents(no, key)
+    local timecode = findIn(DataPool().Timecodes, no, 'timecode')
+    local track = findTrack(timecode, key)
+    local target = prop(track, 'target')
+    local targetHref = isHandle(target) and showHref(target) or nil
+    local events = array()
+    for _, event in ipairs(trackEvents(track)) do
+        local described = {
+            timeSeconds = tonumber(prop(event, 'time')),
+            token = trim(cleanName(prop(event, 'name'))),
+        }
+        local cue = prop(event, 'cuedestination')
+        if isHandle(cue) then described.cue = cueSummary(cue, targetHref) end
+        events[#events + 1] = described
+    end
+    table.sort(events, function(a, b) return (a.timeSeconds or 0) < (b.timeSeconds or 0) end)
+    return { offsetSeconds = offsetSeconds(timecode), target = ref(target), events = events }
+end
+
+
 -- Changing the show ---------------------------------------------------------
 
 local function allowed(permission)
@@ -1002,6 +1275,22 @@ local routes = {
     { 'GET', '^/api/v1/sequences$', 'read', function(query) return sequencesList(query) end },
     { 'GET', '^/api/v1/sequences/([%d%.]+)$', 'read', function(_, _, no) return describeSequence(findSequence(no), true) end },
     { 'GET', '^/api/v1/playback$', 'read', function() return playback() end },
+    { 'GET', '^/api/v1/timecodes$', 'read', function() return timecodesList() end },
+    { 'GET', '^/api/v1/timecodes/(%d+)$', 'read', function(_, _, no)
+        return describeTimecode(findIn(DataPool().Timecodes, no, 'timecode'))
+    end },
+    { 'GET', '^/api/v1/timecodes/(%d+)/tracks/(%d+%.%d+)/events$', 'read',
+        function(_, _, no, key) return timecodeEvents(no, key) end },
+    { 'GET', '^/api/v1/appearances$', 'read', function() return appearances() end },
+    { 'GET', '^/api/v1/macros$', 'read', function() return macros() end },
+    { 'GET', '^/api/v1/macros/(%d+)$', 'read', function(_, _, no) return macro(no) end },
+    { 'GET', '^/api/v1/groups$', 'read', function() return groups() end },
+    { 'GET', '^/api/v1/presets$', 'read', function() return presetPools() end },
+    { 'GET', '^/api/v1/presets/([^/]+)$', 'read', function(_, _, which) return presets(urlDecode(which)) end },
+    { 'GET', '^/api/v1/pages$', 'read', function() return pages() end },
+    { 'GET', '^/api/v1/pages/(%d+)$', 'read', function(_, _, no) return page(no) end },
+    { 'GET', '^/api/v1/timers$', 'read', function() return timers() end },
+    { 'GET', '^/api/v1/masters$', 'read', function() return masters() end },
     -- The show from ShowData down, by names and numbers: see Show paths.
     { 'GET', '^/api/v1/show(/?.*)$', 'read', function(query, _, rest) return readShow(query, rest) end },
     { 'PATCH', '^/api/v1/show(/?.*)$', 'update', function(_, body, rest)

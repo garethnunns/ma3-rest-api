@@ -40,6 +40,19 @@ Everything is under `/api/v1`. Errors come back as `{"error": "..."}` with a sta
 | `GET /sequences` | read | Every sequence: `no`, `name`, `href`, `cueCount`, whether it's `running`, its `currentCue` (`number`, `name`, `href`) and `fader` (0 to 100). `running=1` lists only those running |
 | `GET /sequences/<no>` | read | One sequence, with its settings (`priority`, `tracking`, `wrapAround`, `autoStart`, `autoStop`, `restartMode`) and its `cues`: each one's `number`, `name`, `trigger` (`type`, `time`), `inFade`, `outFade`, `inDelay`, `outDelay` (seconds), `command`, `note`, and its `parts` with their own timing |
 | `GET /playback` | read | What's playing: the `running` sequences, as `GET /sequences` lists them, the `selectedSequence` and the executor `page` in use |
+| `GET /timecodes` | read | Every timecode: `no`, `name`, `href`, `offsetSeconds` (the incoming timecode its time 0 sits at), `frameReadout`, and its `tracks`: each one's `key` (`<track group>.<track>`), `group`, `name`, `target` (what it drives, with its `href`), `eventCount`, and `cueCount` when it drives a sequence. With `selectedTimecode`, the pool number of the one selected |
+| `GET /timecodes/<no>` | read | One timecode, as listed |
+| `GET /timecodes/<no>/tracks/<key>/events` | read | A track's `events` in time order: each one's `timeSeconds`, `token` (what it fires: `Go+`, `Off`) and, when it fires a cue, its `cue` (`number`, `name`, `href`). With the timecode's `offsetSeconds` and the track's `target` |
+| `GET /appearances` | read | Every appearance: `no`, `name`, `href`, `color` (`r`, `g`, `b`, `a` from 0 to 1, and `hex`), `imageColor`, `backColor` (hex), `imageMode` and its `image` |
+| `GET /macros` | read | Every macro: `no`, `name`, `href`, `appearance`, `note`, `lineCount` |
+| `GET /macros/<no>` | read | One macro, with its `lines`: each one's `no`, `command`, `wait`, `enabled` |
+| `GET /groups` | read | Every group: `no`, `name`, `href`, `appearance`, `note` |
+| `GET /presets` | read | Every preset pool (Dimmer, Position, Color and so on): `no`, `name`, `href`, `count` |
+| `GET /presets/<pool>` | read | One preset pool, by number or name (`/presets/4`, `/presets/Color`), with its `presets` |
+| `GET /pages` | read | Every executor page: `no`, `name`, `href`, `executorCount` |
+| `GET /pages/<no>` | read | One page, with its `executors`: each one's `no`, `id` (`1.101`), the `object` it runs, its `fader` (0 to 100), what its `key` and fader do (`faderFunction`), and whether it's `running` when it runs a sequence |
+| `GET /timers` | read | Every timer: `no`, `name`, `href`, `mode`, and `elapsed`, `remaining` and `countdown` as the timer shows them |
+| `GET /masters` | read | The masters, by pool (`grand`, `speed`, `playback`, `timing`, `selected`): each one's `no`, `name`, `href` and `value` from 0 to 100 |
 | `GET /object` | read | Any object of the show and its children: `class`, `name`, `no`, `addr`, `path`, `childCount`, `properties` (each as grandMA3 shows it), and `children` to the `depth` asked for (1 unless given, 10 at most). Find it by `path`, names or numbers from the root split by dots (`Patch.FixtureTypes.2`, `ShowData.DataPools.1.Sequences`; a number is a child's place from 1), or by `addr`, as an earlier answer gave it. `props=0` leaves the properties out, `only=NAME,FID` gives just those, and `limit` is the most children of one object listed (2000) |
 | `GET /patch` | read | Every fixture of every stage, however it is grouped: `fid`, `cid`, `name`, `guid` (as MVR has it), `fixtureType` and `mode` (each with `no`, `name`, `addr`), `patch` (`universe`, `address`), `breaks`, `position` (metres), `rotation` (degrees), `stage`, `layer`, `subfixtures`. `patched=1` leaves out what isn't patched |
 | `GET /fixturetypes` | read | Every fixture type with its modes |

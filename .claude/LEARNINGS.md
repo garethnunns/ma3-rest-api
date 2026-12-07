@@ -34,6 +34,21 @@ Seen on grandMA3 onPC 2.5.1 unless it says otherwise.
 - `SelectedSequence()` and `CurrentExecPage()` are the selected sequence and the executor page in use.
 - A page's children are its `Executor`s, numbered as on the console (101 and up), each with the `Object` assigned to it and `GetFader({})`.
 
+## Timecodes
+
+- A timecode holds track groups, each of tracks: a marker track (no target) and those driving a `Target` (a sequence, say). A track holds time ranges, each of `CmdSubTrack`s, each of `CmdEvent`s.
+- An event's `time` is seconds from the timecode's start; its `name` is what it fires (`Go+`, `Off`), and its `CueDestination` the cue, as an object. Events aren't always in time order.
+- `RawOffsetTCSlot` is the offset in ticks, 2^24 a second. `Duration` can be nonsense (`57595d15h36m12:00`).
+- `SelectedTimecode()` is the timecode selected by the user running the plugin.
+
+## Other pools
+
+- An appearance's `Color` is `"r,g,b,a"`, each 0 to 1; `ImageRGBA` and `BackRGBA` are hex (`FFFFFFFF`), or `None`. `Image` is the image, as an object.
+- `Get(name)` without the display role gives a setting with a list of choices as a number that means nothing on its own (`PresetMode` 1 for "Selective"): read those displayed.
+- A timer's own numbers aren't always seconds: one counting down from `2:00.00` says `2`, another showing `10.00` says `10`. Its times are read as displayed.
+- A group's fixtures aren't among its properties.
+- A master's `NormedValue` is its level, 0 to 100. Masters are in pools by kind (`Grand`, `Speed`, `Playback`, `Timing`, `Selected`).
+
 ## Variables
 
 - `GetVar` answers nothing at all, not even `nil`, for a variable that isn't set, so pass its answer on with care: `tonumber(GetVar(...) or '')`.
