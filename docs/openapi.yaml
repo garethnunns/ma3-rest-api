@@ -46,9 +46,9 @@ tags:
   - name: Show
     description: Anything in the show, by path. Every object's `href` is one of these.
   - name: Playback
-    description: Sequences, what's running, executors and masters.
+    description: Sequences and their cues, running playbacks, pages and their executors, and masters.
   - name: Timecodes
-    description: Timecode pools, their tracks and events.
+    description: Timecode shows, their tracks and events.
   - name: Pools
     description: Appearances, macros, groups, presets and timers.
   - name: Media
@@ -130,7 +130,8 @@ paths:
     get:
       tags: [Show]
       operationId: getShowData
-      summary: ShowData, the top of the show
+      summary: ShowData
+      description: 'The top of the show: the data pools, the patch, the media pools and everything else, as its children.'
       parameters:
         - $ref: '#/components/parameters/depth'
         - $ref: '#/components/parameters/props'
@@ -305,7 +306,8 @@ paths:
     get:
       tags: [Playback]
       operationId: getPlayback
-      summary: What's playing
+      summary: Running Playbacks
+      description: 'What the [Running Playbacks](https://help.malighting.com/grandMA3/2.0/HTML/executor_running_playbacks.html) window shows: the sequences running, with the selected sequence and the page in use.'
       responses:
         '200':
           description: The running sequences, the selected sequence and the page in use
@@ -316,7 +318,7 @@ paths:
     get:
       tags: [Playback]
       operationId: listPages
-      summary: Every executor page
+      summary: Every page
       responses:
         '200':
           description: The pages
@@ -360,7 +362,7 @@ paths:
     get:
       tags: [Playback]
       operationId: getMasters
-      summary: The masters, by pool
+      summary: Every master, by pool
       responses:
         '200':
           description: Each pool of masters, named in lower case
@@ -381,7 +383,7 @@ paths:
     get:
       tags: [Timecodes]
       operationId: listTimecodes
-      summary: Every timecode, with its tracks
+      summary: Every timecode show, with its tracks
       description: Tracks only count their events; ask for a track's events with [`/timecodes/{no}/tracks/{key}/events`](#/timecodes/gettrackevents).
       responses:
         '200':
@@ -397,13 +399,13 @@ paths:
                     example: 1
                   timecodes:
                     type: array
-                    description: 'Every timecode, in pool order.'
+                    description: 'Every timecode show, in pool order.'
                     items: { $ref: '#/components/schemas/Timecode' }
   /timecodes/{no}:
     get:
       tags: [Timecodes]
       operationId: getTimecode
-      summary: Single timecode, with its tracks
+      summary: Single timecode show, with its tracks
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
@@ -1405,7 +1407,7 @@ paths:
     get:
       tags: [Patch]
       operationId: listFixtureTypes
-      summary: Every fixture type, with its modes
+      summary: Every fixture type, with its DMX modes
       responses:
         '200':
           description: The fixture types
@@ -1422,7 +1424,7 @@ paths:
     get:
       tags: [Patch]
       operationId: getModePixels
-      summary: Where a mode's pixels are
+      summary: Where a DMX mode's pixels are
       description: |
         Every geometry with colour channels on it is a pixel, and each use of one through a geometry reference is a pixel of its own.
       parameters:
