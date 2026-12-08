@@ -15,5 +15,5 @@ if '-- logo:begin' in text:
     text = re.sub(r'-- logo:begin.*?-- logo:end', lambda _: block, text, flags=re.S)
 else:
     text = text.replace("local LOGO_NAME = 'MA3 REST API'", block + "\n\nlocal LOGO_NAME = 'MA3 REST API'")
-lua.write_text(text)
+lua.write_text(text, newline='\n')  # LF, on Windows too
 print('logo: %d bytes' % (len(hexed) // 2))

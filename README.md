@@ -13,6 +13,8 @@ A grandMA3 plugin that serves the show data over plain HTTP, so other programs c
 - Plain HTTP and JSON, with CORS open, so a web page can ask it as well as a script.
 - Tested on grandMA3 onPC 2.5.1 and 2.5.1.1.
 
+![The plugin's window in grandMA3, running on three addresses on port 8089, with updating and playback allowed](docs/screenshots/share.png)
+
 ## Installing
 
 1. Download `MA3RestAPI.lua` and `MA3RestAPI.xml`, or the zip of both, from the [latest release](https://github.com/garethnunns/ma3-rest-api/releases/latest), and put them in grandMA3's plugin library:
