@@ -42,10 +42,52 @@ versions() {
   printf '**%s** Versions: %s' "$this" "$joined"
 }
 
+# What search engines and link previews are told, the same on every page but
+# for its title, address and version. The share picture is the README's.
+DESCRIPTION="API docs for MA3 REST API, a free grandMA3 plugin that serves the show over plain HTTP and JSON: read sequences, cues, the patch, timecode shows, media and the pools, and, once allowed on the console, change them, run playback and send commands."
+SHARE_ALT="The MA3 REST API plugin's window in grandMA3, running on port 8089"
+REPO=https://github.com/garethnunns/ma3-rest-api
+
+# The tags that go first in a page's <head>: $1 its title, $2 its address,
+# $3 its canonical address, $4 its version ('' for main), $5 'noindex' to
+# keep it out of search results.
+head_tags() {
+  local title=$1 url=$2 canonical=$3 version=$4 robots=${5:-index,follow}
+  local json_version=''
+  if [ -n "$version" ]; then json_version=",\"softwareVersion\":\"$version\""; fi
+  cat <<EOF
+<meta name="description" content="$DESCRIPTION">
+<meta name="robots" content="$robots">
+<link rel="canonical" href="$canonical">
+<meta name="theme-color" content="#000000">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MA3 REST API">
+<meta property="og:title" content="$title">
+<meta property="og:description" content="$DESCRIPTION">
+<meta property="og:url" content="$url">
+<meta property="og:image" content="${BASE}share.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="$SHARE_ALT">
+<meta property="og:locale" content="en_GB">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="$title">
+<meta name="twitter:description" content="$DESCRIPTION">
+<meta name="twitter:image" content="${BASE}share.png">
+<meta name="twitter:image:alt" content="$SHARE_ALT">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="128x128" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"MA3 REST API","description":"$DESCRIPTION","url":"$BASE","image":"${BASE}share.png","codeRepository":"$REPO","programmingLanguage":"Lua","runtimePlatform":"grandMA3","license":"$REPO/blob/main/LICENSE","author":{"@type":"Person","name":"Gareth Nunns","url":"https://github.com/garethnunns"}$json_version}</script>
+EOF
+}
+
 # Builds one: $1 the git revision its spec is from, $2 the folder under $out
-# ('' for the top), $3 its line, $4 the way up.
+# ('' for the top), $3 its line, $4 the way up, $5 its title, $6 its
+# canonical address, $7 its version, $8 'noindex' to keep it out of search.
 build() {
-  local revision=$1 folder=$2 line=$3 up=$4
+  local revision=$1 folder=$2 line=$3 up=$4 title=$5 canonical=$6 version=$7 robots=${8:-}
   local dir="$out${folder:+/$folder}"
   mkdir -p "$dir"
   git show "$revision:docs/openapi.yaml" > "$work/openapi.yaml"
@@ -58,19 +100,45 @@ build() {
   cp "$work/openapi.yaml" "$dir/openapi.yaml"
   cp assets/logo.svg "$dir/favicon.svg"
   cp assets/logo.png "$dir/favicon.png"
-  sed -i 's|<head>|<head><link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="icon" type="image/png" sizes="128x128" href="favicon.png"><link rel="apple-touch-icon" href="favicon.png">|' "$dir/index.html"
-  grep -q 'rel="icon"' "$dir/index.html" || { echo "No <head> in $dir/index.html for the favicon"; exit 1; }
+  head_tags "$title" "$BASE$folder${folder:+/}" "$canonical" "$version" "$robots" > "$work/head.html"
+  # The tags go straight after <head>, and the page's own title replaces Redoc's.
+  awk -v head="$work/head.html" -v title="$title" '
+    !done && /<head>/ { sub(/<head>/, ""); print "<head>"; while ((getline l < head) > 0) print l; done = 1 }
+    /<title>[^<]*<\/title>/ { sub(/<title>[^<]*<\/title>/, "<title>" title "</title>") }
+    { print }' "$dir/index.html" > "$work/index.html"
+  mv "$work/index.html" "$dir/index.html"
+  grep -q 'og:image' "$dir/index.html" || { echo "No <head> in $dir/index.html for its tags"; exit 1; }
 }
+
+BASE=${DOCS_URL:-https://garethnunns.github.io/ma3-rest-api/}
+TAGLINE='grandMA3 over plain HTTP and JSON'
 
 rm -rf "$out"
 if [ -n "$latest" ]; then
-  build "v$latest" '' "$(versions "The latest release, $latest." '')" ''
+  build "v$latest" '' "$(versions "The latest release, $latest." '')" '' "MA3 REST API docs - $TAGLINE" "$BASE" "$latest"
 else
-  build "$main" '' "$(versions 'main, not released yet.' '')" ''
+  build "$main" '' "$(versions 'main, not released yet.' '')" '' "MA3 REST API docs - $TAGLINE" "$BASE" ''
 fi
 for version in "${releases[@]}"; do
-  build "v$version" "$version" "$(versions "Version $version." '../')" '../'
+  # The latest's own folder is the same page as the top, so it points there.
+  canonical="$BASE$version/"
+  if [ "$version" = "$latest" ]; then canonical=$BASE; fi
+  build "v$version" "$version" "$(versions "Version $version." '../')" '../' "MA3 REST API $version docs - $TAGLINE" "$canonical" "$version"
 done
-build "$main" main "$(versions 'main, not released yet: what the next release will have.' '../')" '../'
+build "$main" main "$(versions 'main, not released yet: what the next release will have.' '../')" '../' \
+  "MA3 REST API docs, not released yet - $TAGLINE" "${BASE}main/" '' 'noindex,follow'
+
+# The picture link previews show, and a sitemap of what's to be found:
+# the top and each release, not main.
+cp docs/screenshots/share.png "$out/share.png"
+{
+  echo '<?xml version="1.0" encoding="UTF-8"?>'
+  echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+  echo "  <url><loc>$BASE</loc></url>"
+  for version in "${releases[@]}"; do
+    if [ "$version" != "$latest" ]; then echo "  <url><loc>$BASE$version/</loc></url>"; fi
+  done
+  echo '</urlset>'
+} > "$out/sitemap.xml"
 
 echo "Built: latest (${latest:-main}), ${releases[*]:-no releases}, main"
