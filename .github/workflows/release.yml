@@ -24,10 +24,12 @@ jobs:
           tag="${GITHUB_REF_NAME#v}"
           lua=$(sed -nE 's/^local PLUGIN_VERSION = "([^"]+)".*/\1/p' plugin/MA3RestAPI.lua)
           xml=$(sed -nE 's/.*<UserPlugin [^>]*Version="([^"]+)".*/\1/p' plugin/MA3RestAPI.xml)
-          echo "tag $tag, MA3RestAPI.lua $lua, MA3RestAPI.xml $xml"
+          spec=$(sed -nE 's/^  version: (.+)$/\1/p' docs/openapi.yaml | head -1)
+          echo "tag $tag, MA3RestAPI.lua $lua, MA3RestAPI.xml $xml, openapi.yaml $spec"
           ok=1
           [ "$lua" = "$tag" ] || { echo "::error file=plugin/MA3RestAPI.lua::PLUGIN_VERSION is $lua, not $tag"; ok=0; }
           [ "$xml" = "$tag.0" ] || { echo "::error file=plugin/MA3RestAPI.xml::Version is $xml, not $tag.0"; ok=0; }
+          [ "$spec" = "$tag" ] || { echo "::error file=docs/openapi.yaml::info.version is $spec, not $tag"; ok=0; }
           [ -s "docs/release-notes/$tag.md" ] || { echo "::error::No release notes: docs/release-notes/$tag.md"; ok=0; }
           [ $ok = 1 ]
 
@@ -42,4 +44,4 @@ jobs:
             --title "MA3 REST API $GITHUB_REF_NAME" \
             --notes-file "docs/release-notes/${GITHUB_REF_NAME#v}.md" \
             --verify-tag \
-            "MA3RestAPI-${GITHUB_REF_NAME#v}.zip" plugin/MA3RestAPI.lua plugin/MA3RestAPI.xml
+            "MA3RestAPI-${GITHUB_REF_NAME#v}.zip" plugin/MA3RestAPI.lua plugin/MA3RestAPI.xml docs/openapi.yaml
