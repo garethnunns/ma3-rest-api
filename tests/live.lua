@@ -132,6 +132,10 @@ if not info then print('Is the plugin running at ' .. base .. '?'); os.exit(1) e
 print(string.format('     grandMA3 %s, plugin %s', info.grandMA3, info.version))
 if not info.allowed.read then print('Reading is turned off in the plugin\'s window.'); os.exit(1) end
 
+-- The log: what's been asked so far, the newest first.
+local log = get('/log', { logging = 'boolean', requests = { list = { time = 'string', method = 'string', path = 'string', status = 'number', ms = 'number', error = 'string?' } } })
+if log then report(log.requests[1] and log.requests[1].path:find('/info', 1, true) ~= nil, 'GET /log has /info last', log.requests[1] and log.requests[1].path) end
+
 -- The show by path, and objects.
 get('/show', OBJECT)
 get('/show/DataPool/Sequences?limit=5', OBJECT)

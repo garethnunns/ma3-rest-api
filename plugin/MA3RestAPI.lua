@@ -1737,6 +1737,38 @@ local function info()
     }
 end
 
+-- The last requests answered, newest first, for GET /log; and, with
+-- logging ticked in the window, each one written to the System Monitor.
+-- Anything that fails inside the plugin (a 500) is written there always.
+local LOG_SIZE = 100
+
+local function logRequest(method, target, status, ms, result)
+    local entry = {
+        time = os.date('!%Y-%m-%dT%H:%M:%SZ'),
+        method = method,
+        path = target,
+        status = status,
+        ms = ms,
+        error = status >= 400 and type(result) == 'table' and result.error or nil,
+    }
+    state.recent = state.recent or {}
+    table.insert(state.recent, 1, entry)
+    state.recent[LOG_SIZE + 1] = nil
+    local line = string.format('%s: %s %s %d (%d ms)', pluginName, method, target, status, ms)
+    if entry.error then line = line .. ': ' .. tostring(entry.error) end
+    if status >= 500 then
+        pcall(ErrPrintf, line)
+    elseif state.logRequests then
+        pcall(Printf, line)
+    end
+end
+
+local function recentRequests()
+    local list = array()
+    for _, entry in ipairs(state.recent or {}) do list[#list + 1] = entry end
+    return { logging = state.logRequests and true or false, requests = list }
+end
+
 -- What answers at the root, for whoever finds the port: where the docs are.
 local DOCS_URL = 'https://garethnunns.github.io/ma3-rest-api/'
 local function welcome()
@@ -1788,6 +1820,7 @@ local routes = {
     { 'GET', '^/$', nil, function() return welcome() end },
     { 'GET', '^/api/v1/?$', nil, function() return welcome() end },
     { 'GET', '^/api/v1/info$', nil, function() return info() end },
+    { 'GET', '^/api/v1/log$', 'read', function() return recentRequests() end },
     { 'GET', '^/api/v1/object$', 'read', function(query) return readObject(query) end },
     { 'GET', '^/api/v1/patch$', 'read', function(query) return patchFixtures(query) end },
     { 'GET', '^/api/v1/fixturetypes$', 'read', function() return fixtureTypes() end },
@@ -1974,7 +2007,7 @@ local function answer(method, target, body)
                 if type(result) == 'table' and result.status then
                     return result.status, { error = result.message }
                 end
-                return 500, { error = tostring(result) }
+                return 500, { error = tostring(result), report = SUPPORT .. '/issues' }
             end
         end
     end
@@ -1998,8 +2031,13 @@ local function handle(client)
     if length > MAX_BODY then return respond(client, 413, { error = 'The body is too large' }) end
     local body = ''
     if length > 0 then body = client:receive(length) or '' end
+    -- LuaSocket's clock, as os.clock counts the CPU time of all grandMA3.
+    local socket = package.loaded.socket
+    local clock = socket and socket.gettime or os.clock
+    local started = clock()
     local status, result = answer(method, target, body)
     respond(client, status, result)
+    logRequest(method, target, status, math.floor((clock() - started) * 1000 + 0.5), result)
 end
 
 
@@ -2030,6 +2068,18 @@ local function saveSettings(allowedNow, port)
     SetVar(GlobalVars(), VAR_PREFIX .. 'port', tostring(port))
 end
 
+-- Whether each request is written to the System Monitor: off unless ticked.
+local function readLogging()
+    return tostring(GetVar(GlobalVars(), VAR_PREFIX .. 'log') or '') == '1'
+end
+
+local function saveLogging(on)
+    SetVar(GlobalVars(), VAR_PREFIX .. 'log', on and '1' or '0')
+    state.logRequests = on
+end
+
+local LOG_LABEL = 'Log requests to the System Monitor'
+
 local LABELS = { read = 'Allow reading', create = 'Allow creating', update = 'Allow updating', delete = 'Allow deleting', playback = 'Allow playback' }
 
 -- The plugin's window: whether it is running, its port and what it allows.
@@ -2042,6 +2092,7 @@ local function settingsWindow()
             states[#states + 1] = { name = LABELS[permission], state = allowedNow[permission] }
         end
     end
+    states[#states + 1] = { name = LOG_LABEL, state = readLogging() }
     local running = state.running
     local commands = running
         and { { value = 1, name = 'Apply' }, { value = 2, name = 'Stop' }, { value = 0, name = 'Cancel' } }
@@ -2063,6 +2114,7 @@ local function settingsWindow()
     end
     local newPort = tonumber(result.inputs and result.inputs.Port) or port
     saveSettings(allowedNow, newPort)
+    if result.states and result.states[LOG_LABEL] ~= nil then saveLogging(result.states[LOG_LABEL] and true or false) end
     state.allowed = allowedNow
     if result.result == 2 then return 'stop' end
     if running and newPort ~= state.port then return 'restart' end
@@ -2099,7 +2151,7 @@ local function themeColour(group, name)
     return nil
 end
 
-local function buildWindow(allowedNow, port)
+local function buildWindow(allowedNow, port, logging)
     local display = GetFocusDisplay()
     local overlay = display.ScreenOverlay
     local old = overlay:FindRecursive(WINDOW)
@@ -2160,6 +2212,7 @@ local function buildWindow(allowedNow, port)
         { 'note', 36 },
         { 'list', #PERMISSIONS * 60 + 10 },
         { 'all', 70 },
+        { 'log', 70 },
         { 'buttons', 70 },
     }
     local at = {}
@@ -2195,8 +2248,10 @@ local function buildWindow(allowedNow, port)
     -- Apply is only there to press once something has changed.
     local applyButton
     local portEdit = frame:Append('LineEdit')
+    local logBox
     local function changed()
         if tonumber(portEdit.Content) ~= port then return true end
+        if logBox and (logBox.State == 1) ~= (logging and true or false) then return true end
         for permission, box in pairs(boxes) do
             if (box.State == 1) ~= (allowedNow[permission] and true or false) then return true end
         end
@@ -2272,6 +2327,20 @@ local function buildWindow(allowedNow, port)
     allBox.SelectedIconColor = allBox.TextColor
     ticks[#ticks + 1] = allBox
 
+    -- Whether each request is written to the System Monitor.
+    logBox = frame:Append('CheckBox')
+    logBox.Anchors = { left = 0, right = 0, top = at.log, bottom = at.log }
+    logBox.Margin = { left = 10, right = 10, top = 5, bottom = 5 }
+    logBox.Text = LOG_LABEL
+    logBox.TextalignmentH = 'Left'
+    logBox.PluginComponent = componentHandle
+    logBox.Clicked = 'MA3RestAPILog'
+    logBox.State = logging and 1 or 0
+    logBox.ActiveBackColor = themeColour('Button', 'BackgroundPlease')
+    logBox.ActiveTextColor = logBox.TextColor
+    logBox.SelectedIconColor = logBox.TextColor
+    ticks[#ticks + 1] = logBox
+
     -- Each button: its text, the result it gives, its icon, and whether
     -- it stands out.
     local names = running
@@ -2320,34 +2389,41 @@ local function buildWindow(allowedNow, port)
         refresh()
     end
     signalTable.MA3RestAPIPort = function() refresh() end
+    signalTable.MA3RestAPILog = function(caller)
+        caller.State = (caller.State == 1) and 0 or 1
+        refresh()
+    end
     signalTable.MA3RestAPIButton = function(caller)
         if caller.Enabled == 'No' or caller.Enabled == false then return end
         chosen.result = tonumber(tostring(caller.Name):match('(%d+)$')) or 0
     end
 
-    return window, chosen, boxes, portEdit, overlay
+    return window, chosen, boxes, portEdit, overlay, logBox
 end
 
 -- Shows the window and waits for a button, or for it to be closed.
 local function customWindow()
     local allowedNow, port = readSettings()
-    local ok, window, chosen, boxes, portEdit, overlay = pcall(buildWindow, allowedNow, port)
+    local logging = readLogging()
+    local ok, window, chosen, boxes, portEdit, overlay, logBox = pcall(buildWindow, allowedNow, port, logging)
     if not ok then return nil, tostring(window) end
     while chosen.result == nil do
         coroutine.yield(0.05)
         if not overlay:FindRecursive(WINDOW) then chosen.result = 0 end
     end
     local result = chosen.result
-    local states, newPort = {}, port
+    local states, newPort, newLogging = {}, port, logging
     if result ~= 0 then
         for permission, box in pairs(boxes) do states[permission] = box.State == 1 end
         newPort = tonumber(portEdit.Content) or port
+        newLogging = logBox.State == 1
     end
     local still = overlay:FindRecursive(WINDOW)
     if still then overlay:Remove(still:Index()) end
     if result == 0 then return 'cancel' end
     for permission, value in pairs(states) do allowedNow[permission] = value end
     saveSettings(allowedNow, newPort)
+    saveLogging(newLogging)
     state.allowed = allowedNow
     if result == 2 then return 'stop' end
     if state.running and newPort ~= state.port then return 'restart' end
@@ -2770,6 +2846,7 @@ local function serve(port)
     state.port = port
     state.server = server
     state.beat = 0
+    state.recent = nil
     Printf(pluginName .. ' ' .. PLUGIN_VERSION .. ': listening on port ' .. port)
 
     while not state.stop do
@@ -2813,6 +2890,7 @@ local function Main(_, args)
     clearStale()
     local allowedNow, port = readSettings()
     state.allowed = allowedNow
+    state.logRequests = readLogging()
     local wanted = trim(args or '')
     if wanted == 'stop' then
         if state.running then state.stop = true end
@@ -2849,6 +2927,7 @@ end
 -- For the tests, which run this file outside grandMA3.
 if MA3RestAPITest then
     MA3RestAPITest.answer = answer
+    MA3RestAPITest.logRequest = logRequest
     MA3RestAPITest.decode = decode
     MA3RestAPITest.encode = encode
     MA3RestAPITest.state = state

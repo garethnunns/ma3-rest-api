@@ -21,7 +21,7 @@ info:
     - `addr` is where grandMA3 keeps it, as places from the root (`14.9.6.2.6.1`): give it to `/object?addr=`. It moves when something before it is added or deleted, so keep `href` rather than `addr`.
     - A timecode's tracks have a `key` and their events an `id`, by place, as they have no numbers of their own. An event's `id` changes when one before it in its sub-track is added or deleted.
 
-    **Errors** come back as `{"error": "..."}`, with `400` for a request it can't read or grandMA3 refused, `403` for what isn't allowed, `404` for what isn't there, `405` for a method a route doesn't take, and `500` for anything else.
+    **Errors** come back as `{"error": "..."}`, with `400` for a request it can't read or grandMA3 refused, `403` for what isn't allowed, `404` for what isn't there, `405` for a method a route doesn't take, and `500` for anything else. A `500` is the plugin going wrong rather than the request: it carries a `report` link for where to say so, and is written to grandMA3's System Monitor in red. `GET /log` has the last 100 requests, whatever they were answered.
 
     Install it from the [latest release](https://github.com/garethnunns/ma3-rest-api/releases/latest); the [README](https://github.com/garethnunns/ma3-rest-api#readme) says how.
   license:
@@ -92,6 +92,25 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Info' }
+  /log:
+    get:
+      tags: [Info]
+      operationId: getLog
+      summary: The last requests answered
+      description: |
+        The last 100 requests, newest first, kept while the plugin runs and gone when it stops. With "Log requests to the System Monitor" ticked in the plugin's window, each one is also written to grandMA3's System Monitor; a `500` always is.
+      responses:
+        '200':
+          description: The requests, newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Log' }
+              example:
+                logging: false
+                requests:
+                  - { time: '2026-03-14T19:42:07Z', method: POST, path: /api/v1/sequences/7/go, status: 200, ms: 4 }
+                  - { time: '2026-03-14T19:42:05Z', method: GET, path: /api/v1/sequences/99, status: 404, ms: 1, error: No sequence 99 }
+                  - { time: '2026-03-14T19:41:58Z', method: GET, path: /api/v1/info, status: 200, ms: 2 }
 
   /show:
     get:
@@ -1637,6 +1656,10 @@ components:
           type: string
           description: 'What went wrong, in words.'
           example: No sequence 99
+        report:
+          type: string
+          description: 'Only on a `500`, which is the plugin going wrong rather than the request: where to report it.'
+          example: https://github.com/garethnunns/ma3-rest-api/issues
 
     Href:
       type: string
@@ -1685,6 +1708,47 @@ components:
           type: string
           description: 'Where to ask what''s allowed.'
           example: /api/v1/info
+
+    Log:
+      type: object
+      description: 'The last requests answered, and whether they go to the System Monitor.'
+      properties:
+        logging:
+          type: boolean
+          description: 'Whether each request is written to the System Monitor, as ticked in the plugin''s window. A `500` always is.'
+          example: false
+        requests:
+          type: array
+          description: 'The last 100 requests, newest first.'
+          items:
+            type: object
+            description: 'One request and how it was answered.'
+            properties:
+              time:
+                type: string
+                format: date-time
+                description: 'When it was answered, in UTC to the second.'
+                example: '2026-03-14T19:42:05Z'
+              method:
+                type: string
+                description: 'Its method.'
+                example: GET
+              path:
+                type: string
+                description: 'What it asked for, with its query.'
+                example: /api/v1/sequences/99
+              status:
+                type: integer
+                description: 'The status it was answered with.'
+                example: 404
+              ms:
+                type: integer
+                description: 'How long it took to answer, in milliseconds: grandMA3 waits for each one.'
+                example: 1
+              error:
+                type: string
+                description: 'What went wrong, if its status was 400 or more.'
+                example: No sequence 99
 
     Info:
       type: object

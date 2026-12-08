@@ -585,6 +585,41 @@ status, body = T.answer('POST', '/api/v1/macros/3/go')
 check('a command grandMA3 refuses is 400', status == 400 and body.error:find('Illegal Command', 1, true), json(body))
 Cmd = realCmd
 
+local realDataPool = DataPool
+DataPool = function() error('something broke') end
+status, body = T.answer('GET', '/api/v1/sequences')
+check('a failure inside the plugin is 500 with where to report it', status == 500
+  and body.error:find('something broke', 1, true) and body.report:find('/issues$'), json(body))
+DataPool = realDataPool
+
+-- The request log: the newest first, kept to 100, and to the System Monitor
+-- only when ticked, apart from a 500, which always goes there in red.
+local printed, errored = {}, {}
+local realPrintf, realErrPrintf = Printf, ErrPrintf
+Printf = function(line) printed[#printed + 1] = line end
+ErrPrintf = function(line) errored[#errored + 1] = line end
+T.state.recent, T.state.logRequests = nil, false
+T.logRequest('GET', '/api/v1/info', 200, 3, {})
+check('a request is not printed unless ticked', #printed == 0)
+T.state.logRequests = true
+T.logRequest('GET', '/api/v1/nothing', 404, 1, { error = 'Unknown path /api/v1/nothing' })
+check('a request is printed when ticked', printed[1] and printed[1]:find('GET /api/v1/nothing 404 (1 ms): Unknown path', 1, true), printed[1])
+T.state.logRequests = false
+T.logRequest('POST', '/api/v1/macros/3/go', 500, 2, { error = 'something broke' })
+check('a 500 is always printed, in red', #printed == 1 and errored[1] and errored[1]:find('500', 1, true), errored[1])
+Printf, ErrPrintf = realPrintf, realErrPrintf
+status, body = T.answer('GET', '/api/v1/log')
+check('GET /log lists the newest first', status == 200 and body.logging == false and #body.requests == 3
+  and body.requests[1].status == 500 and body.requests[1].error == 'something broke'
+  and body.requests[3].path == '/api/v1/info' and body.requests[3].error == nil
+  and body.requests[1].time:match('^%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%dZ$'), json(body))
+for i = 1, 120 do T.logRequest('GET', '/api/v1/info', 200, 0, {}) end
+status, body = T.answer('GET', '/api/v1/log')
+check('the log keeps the last 100', #body.requests == 100)
+T.state.recent = nil
+status, body = T.answer('GET', '/api/v1/log')
+check('an empty log is a list', T.encode(body) == '{"logging":false,"requests":[]}', T.encode(body))
+
 status, body = T.answer('PUT', '/api/v1/info')
 check('a method a path has not got is 405', status == 405)
 status, body = T.answer('GET', '/nothing')

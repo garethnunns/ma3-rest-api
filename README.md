@@ -30,12 +30,13 @@ The first time it starts in a show it adds its logo: an Image and an Appearance 
 
 The [API docs](https://garethnunns.github.io/ma3-rest-api/) have every route, what it takes and what it answers, with examples; [`docs/openapi.yaml`](docs/openapi.yaml) is the same as an OpenAPI 3.1 spec, for generating a client or trying it in Postman or Insomnia.
 
-Everything is under `/api/v1`. Errors come back as `{"error": "..."}` with a status: 400 for a request it can't read, 403 for what isn't allowed, 404 for what isn't there.
+Everything is under `/api/v1`. Errors come back as `{"error": "..."}` with a status: 400 for a request it can't read, 403 for what isn't allowed, 404 for what isn't there. A 500 is the plugin going wrong: it has a `report` link to [the issues](https://github.com/garethnunns/ma3-rest-api/issues), where it's worth saying so, and is written to grandMA3's System Monitor in red. Tick **Log requests to the System Monitor** in the plugin's window to have every request written there too.
 
 | Route | Needs | What it answers |
 |---|---|---|
 | `GET /` | - | `name`, `version`, `api`, `docs` (a link to the API docs) and `info` (`/api/v1/info`), at the root of the port as well as at `/api/v1`: what someone who opens the address in a browser sees |
 | `GET /info` | - | `name`, `version` (the plugin's), `api` (1), `grandMA3` (its version), `show`, and `allowed`: `read` (always true), `create`, `update`, `delete`, `playback`. Ask this first: a client checks `version` against the least it needs |
+| `GET /log` | read | The last 100 requests, newest first, while the plugin runs: each one's `time`, `method`, `path`, `status`, `ms` and `error` if it had one; and `logging`, whether they're going to the System Monitor too |
 | `GET /show/<path>` | read | Anything in the show, from ShowData down, by names and numbers split by slashes: `/show/Appearances/3`, `/show/DataPool/Sequences/646/2` (cue 2 of sequence 646 in the data pool in use), `/show/LivePatch/FixtureTypes/2`. A number is what grandMA3 numbers it by, not its place: a pool item's number, a cue's number (`1.5`), a part's number. Answers as `GET /object` does, with an `href` for it and each child, its link here. `/show` alone is ShowData |
 | `PATCH /show/<path>` | update | Sets the body's `properties` on it, as `PATCH /object` does |
 | `POST /show/<path>` | create | Adds a child to it, with the body's `properties` set on it |
