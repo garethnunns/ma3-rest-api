@@ -132,9 +132,15 @@ if not info then print('Is the plugin running at ' .. base .. '?'); os.exit(1) e
 print(string.format('     grandMA3 %s on %s, plugin %s', info.grandMA3, info.host.type, info.version))
 if not info.allowed.read then print('Reading is turned off in the plugin\'s window.'); os.exit(1) end
 
+-- System Info.
+get('/system', { serialNumber = 'string?', host = { type = 'string' }, software = { version = 'string' },
+  parameters = { used = 'number' }, patch = { fixtures = 'number' }, memory = { showData = { usedBytes = 'number', maxBytes = 'number' } },
+  drives = { list = { name = 'string', freeMB = 'number', totalMB = 'number', selected = 'boolean' } },
+  network = { counts = { console = 'number', onPC = 'number', pu = 'number', node = 'number' }, stations = { list = { name = 'string', type = 'string' } } } })
+
 -- The log: what's been asked so far, the newest first.
 local log = get('/log', { logging = 'boolean', requests = { list = { time = 'string', method = 'string', path = 'string', status = 'number', ms = 'number', error = 'string?' } } })
-if log then report(log.requests[1] and log.requests[1].path:find('/info', 1, true) ~= nil, 'GET /log has /info last', log.requests[1] and log.requests[1].path) end
+if log then report(log.requests[1] and log.requests[1].path:find('/system', 1, true) ~= nil, 'GET /log has /system last', log.requests[1] and log.requests[1].path) end
 
 -- The show by path, and objects.
 get('/show', OBJECT)

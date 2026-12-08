@@ -94,6 +94,18 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Info' }
+  /system:
+    get:
+      tags: [Info]
+      operationId: getSystem
+      summary: System Info
+      description: 'What grandMA3''s System Info window shows: its build, the parameters and memory the show uses, its drives and the stations on the network. Quick to answer: it reads no more than those.'
+      responses:
+        '200':
+          description: The system
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/System' }
   /log:
     get:
       tags: [Info]
@@ -1813,6 +1825,123 @@ components:
           type: string
           description: 'What grandMA3 answered: `OK` once it''s run, or `Nothing to do`.'
           example: OK
+
+    System:
+      type: object
+      description: 'What grandMA3''s System Info window shows.'
+      properties:
+        serialNumber:
+          type: string
+          description: 'The console''s, or onPC''s, serial number.'
+          example: AB12CD34EF56GH78IJ90
+        host:
+          type: object
+          description: 'What grandMA3 is running on, as in [`GET /info`](#/info/getinfo), with its hardware revision.'
+          properties:
+            type: { type: string, description: '`onPC`, or `Console` for a grandMA3 console.', example: Console }
+            model: { type: string, description: 'Which console, as grandMA3 names it. Left out on onPC.', example: FullSize }
+            os: { type: string, description: 'The operating system it runs on.', example: Linux }
+            revision: { type: string, description: 'Its hardware revision.', example: Rev1 }
+        software:
+          type: object
+          description: 'The grandMA3 software running.'
+          properties:
+            version: { type: string, description: 'Its version.', example: 2.5.1.1 }
+            releaseType: { type: string, description: 'Its release type: `Release` for a public release.', example: Release }
+            codeType: { type: string, description: 'How its code was built: `Release` for a public release.', example: Release }
+            built: { type: string, description: 'When it was built, in the time of where it was built (no time zone).', example: '2026-10-06T17:36:13' }
+            gitHash: { type: string, description: 'The commit it was built from.', example: 0123456789abcdef0123456789abcdef01234567 }
+            gitDate: { type: string, format: date-time, description: 'When that commit was made.', example: '2026-10-06T09:55:15+02:00' }
+        parameters:
+          type: object
+          description: 'Parameters: what the patch uses, and what more is available to it.'
+          properties:
+            used: { type: integer, description: 'The parameters the patch uses.', example: 4096 }
+            available: { type: integer, description: 'Those available, as System Info shows them: 0 on onPC alone.', example: 0 }
+        patch:
+          type: object
+          description: 'How big the patch is.'
+          properties:
+            fixtures: { type: integer, description: 'Fixtures in the patch.', example: 120 }
+            subfixtures: { type: integer, description: 'Subfixtures: the parts of fixtures that are fixtures of their own, as the cells of a pixel bar.', example: 960 }
+        memory:
+          type: object
+          description: 'The memory the show uses.'
+          properties:
+            showData:
+              $ref: '#/components/schemas/Memory'
+            mediaPools:
+              $ref: '#/components/schemas/Memory'
+        drives:
+          type: array
+          description: 'The drives grandMA3 can see: its own, and any USB sticks.'
+          items:
+            type: object
+            description: 'One drive.'
+            properties:
+              no: { type: integer, description: 'Its number in the list.', example: 2 }
+              name: { type: string, description: 'Its name.', example: Show Stick }
+              type: { type: string, description: 'Its type as grandMA3 spells it: `Internal` or `Removeable`.', example: Removeable }
+              freeMB: { type: integer, description: 'Free space, in megabytes (1000 kB).', example: 96887 }
+              totalMB: { type: integer, description: 'Its size, in megabytes.', example: 119068 }
+              selected: { type: boolean, description: 'Whether it''s the drive selected for shows and the library.', example: false }
+        network:
+          type: object
+          description: 'grandMA3''s network: its session and the stations in it.'
+          properties:
+            hostName: { type: string, description: 'This station''s name.', example: FOH }
+            session: { type: string, description: 'The session it''s in.', example: Summer Tour }
+            status: { type: string, description: 'Its part in the session, as grandMA3 says it.', example: Master }
+            ip: { type: string, description: 'Its primary IP address. Left out when it has none.', example: 192.168.1.20 }
+            sftp: { type: boolean, description: 'Whether SFTP is turned on.', example: true }
+            counts:
+              type: object
+              description: 'The stations in the session of each kind, as System Info counts them.'
+              properties:
+                console: { type: integer, description: 'Consoles.', example: 1 }
+                onPC: { type: integer, description: 'onPC stations.', example: 1 }
+                pu: { type: integer, description: 'Processing units.', example: 0 }
+                node: { type: integer, description: 'Network nodes.', example: 2 }
+            stations:
+              type: array
+              description: 'Each station in the session.'
+              items:
+                type: object
+                description: 'One station.'
+                properties:
+                  name: { type: string, description: 'Its name.', example: FOH }
+                  type: { type: string, description: 'Its kind, as grandMA3 names it: `Console`, `onPC`, `PU`, `NetworkNode` and so on.', example: Console }
+                  ip: { type: string, description: 'Its IP address. Left out when it has none.', example: 192.168.1.20 }
+                  version: { type: string, description: 'The grandMA3 version it runs.', example: 2.5.1.1 }
+      example:
+        serialNumber: AB12CD34EF56GH78IJ90
+        host: { type: Console, model: FullSize, os: Linux, revision: Rev1 }
+        software: { version: 2.5.1.1, releaseType: Release, codeType: Release, built: '2026-10-06T17:36:13', gitHash: 0123456789abcdef0123456789abcdef01234567, gitDate: '2026-10-06T09:55:15+02:00' }
+        parameters: { used: 4096, available: 4096 }
+        patch: { fixtures: 120, subfixtures: 960 }
+        memory:
+          showData: { usedBytes: 52428800, maxBytes: 10737418240 }
+          mediaPools: { usedBytes: 20971520, maxBytes: 314572800 }
+        drives:
+          - { no: 1, name: Internal, type: Internal, freeMB: 412000, totalMB: 480000, selected: true }
+          - { no: 2, name: Show Stick, type: Removeable, freeMB: 96887, totalMB: 119068, selected: false }
+        network:
+          hostName: FOH
+          session: Summer Tour
+          status: Master
+          ip: 192.168.1.20
+          sftp: true
+          counts: { console: 1, onPC: 1, pu: 0, node: 2 }
+          stations:
+            - { name: FOH, type: Console, ip: 192.168.1.20, version: 2.5.1.1 }
+            - { name: Backup, type: onPC, ip: 192.168.1.21, version: 2.5.1.1 }
+
+    Memory:
+      type: object
+      description: 'Memory used and the most there can be, as System Info shows them.'
+      properties:
+        usedBytes: { type: integer, description: 'Used, in bytes.', example: 52428800 }
+        maxBytes: { type: integer, description: 'The most there can be, in bytes.', example: 10737418240 }
 
     Log:
       type: object

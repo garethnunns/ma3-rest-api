@@ -175,7 +175,35 @@ local dataPools = obj('DataPools', { NAME = 'DataPools', NO = 14 }, { pool })
 local showData = obj('ShowData', { NAME = 'ShowData' }, { mediaPools, appearancesPool, meshes, patch, mastersPool, dataPools }, {
   meshes = meshes, livepatch = patch, datapools = dataPools, appearances = appearancesPool, masters = mastersPool, mediapools = mediaPools,
 })
-local root = obj('Root', { NAME = 'Root' }, { showData }, { showdata = showData })
+-- What System Info reads, as grandMA3 2.5.1.1 onPC gave it: memory in
+-- bytes, the patch's counts, the drives (sizes in MB from methods), and the
+-- network's stations by kind.
+showData._props.MEMORYFOOTPRINT = 501009780
+showData._props.MEMORYLIMIT = 10737418240
+showData._props.PARAMETERCOUNT = 0
+mediaPools._props.MEMORYFOOTPRINT = 115177631
+mediaPools._props.MEMORYLIMIT = 314572800
+patch._props.COUNTUICHANNELS = 56864
+patch._props.COUNTFIXTURES = 658
+patch._props.COUNTSUBFIXTURES = 17783
+local function drive(no, name, kind, free, total)
+  local d = obj('Drive', { NO = no, NAME = name, DRIVETYPE = kind })
+  rawset(d, 'GetMBFreeSpace', function() return free end)
+  rawset(d, 'GetMBTotalSpace', function() return total end)
+  return d
+end
+local driveCollect = obj('DriveCollect', { NAME = 'DriveCollect' }, {
+  drive(1, 'Internal', 'Internal', 971604, 1929375), drive(2, 'Show Stick', 'Removeable', 96887, 119068) })
+local temp = obj('Temp', { NAME = 'Temp' }, { driveCollect }, { drivecollect = driveCollect })
+local station = obj('NetworkStation', { NAME = 'FOH', IP = '192.168.1.20', VERSIONBIG = '2.5.1.1' })
+local backup = obj('NetworkStation', { NAME = 'Backup', IP = 'No Cable', VERSIONBIG = '2.5.1.1' })
+local hostTypes = obj('HostTypes', { NAME = 'HostTypes' }, {
+  obj('NetworkStations', { NAME = 'Undefined' }), obj('NetworkStations', { NAME = 'Console' }, { station }),
+  obj('NetworkStations', { NAME = 'onPC' }, { backup }), obj('NetworkStations', { NAME = 'PU' }),
+  obj('NetworkStations', { NAME = 'NetworkNode' }), obj('NetworkStations', { NAME = 'Switch' }) })
+local manet = obj('MAnetSocket', { NAME = 'MAnetSocket', HOSTNAME = 'FOH', SESSION = 'Summer Tour', STATUS = 'Master',
+  PRIMARYIP = '192.168.1.20', ENABLESFTP = 'Yes', SHOWFILE = 'Summer Tour' }, { hostTypes }, { hosttypes = hostTypes })
+local root = obj('Root', { NAME = 'Root' }, { showData }, { showdata = showData, temp = temp, manetsocket = manet })
 
 -- grandMA3's globals, as far as the plugin uses them.
 Enums = { Roles = { Display = 1 }, PathType = { Library = 1 } }
@@ -184,6 +212,14 @@ HOST = { type = 'onPC', model = 'Undefined', os = 'Windows', root = 'C:/ProgramD
 function HostType() return HOST.type end
 function HostSubType() return HOST.model end
 function HostOS() return HOST.os end
+function HostRevision() return 'Rev1' end
+function SerialNumber() return 'AB12CD34EF56GH78IJ90' end
+function ReleaseType() return 'Release' end
+function BuildDetails()
+  return { BigVersion = '2.5.1.1', CodeType = 'Release', CompileDate = 'Oct  6 2026', CompileTime = '17:36:13',
+    GitHash = '0123456789abcdef0123456789abcdef01234567', GitDate = '2026-10-06 09:55:15 +0200', HostType = HOST.type }
+end
+function SelectedDrive() return driveCollect._kids[1] end
 function GetPath(kind) if kind == Enums.PathType.Library then return HOST.root .. '/gma3_library' end end
 function Root() return root end
 function ShowData() return showData end
@@ -643,6 +679,21 @@ check('the log keeps the last 100', #body.requests == 100)
 T.state.recent = nil
 status, body = T.answer('GET', '/api/v1/log')
 check('an empty log is a list', T.encode(body) == '{"logging":false,"requests":[]}', T.encode(body))
+
+status, body = T.answer('GET', '/api/v1/system')
+check('system: its build', status == 200 and body.serialNumber == 'AB12CD34EF56GH78IJ90' and body.host.revision == 'Rev1'
+  and body.software.version == '2.5.1.0' and body.software.built == '2026-10-06T17:36:13' and body.software.gitDate == '2026-10-06T09:55:15+02:00'
+  and body.software.releaseType == 'Release' and #body.software.gitHash == 40, json(body))
+check('system: parameters, patch and memory', body.parameters.used == 56864 and body.parameters.available == 0
+  and body.patch.fixtures == 658 and body.patch.subfixtures == 17783
+  and body.memory.showData.usedBytes == 501009780 and body.memory.showData.maxBytes == 10737418240
+  and body.memory.mediaPools.usedBytes == 115177631 and body.memory.mediaPools.maxBytes == 314572800, json(body))
+check('system: drives', #body.drives == 2 and body.drives[1].name == 'Internal' and body.drives[1].selected == true
+  and body.drives[1].freeMB == 971604 and body.drives[2].totalMB == 119068 and body.drives[2].selected == false
+  and body.drives[2].type == 'Removeable', json(body.drives))
+check('system: network', body.network.hostName == 'FOH' and body.network.sftp == true and body.network.ip == '192.168.1.20'
+  and body.network.counts.console == 1 and body.network.counts.onPC == 1 and body.network.counts.pu == 0 and body.network.counts.node == 0
+  and #body.network.stations == 2 and body.network.stations[1].type == 'Console' and body.network.stations[2].ip == nil, json(body.network))
 
 status, body = T.answer('PUT', '/api/v1/info')
 check('a method a path has not got is 405', status == 405)

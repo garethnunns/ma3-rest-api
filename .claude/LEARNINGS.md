@@ -96,3 +96,12 @@ Seen on grandMA3 onPC 2.5.1 unless it says otherwise; every route answered the s
 - The Command Line History and System Monitor draw nothing for characters their font hasn't got: a line of block characters (`█`, `▀`) prints as a blank line. `#` and `@` draw.
 - `Printf` and `ErrPrintf` (red) write to the command line history and the System Monitor; `Echo` and `ErrEcho` to the System Monitor alone.
 - A mailbox script's `_ENV` isn't a plugin's: to change a global a plugin sees (to make it fail on purpose, say), set it on `_G`, and put it back.
+
+## System Info
+
+What the System Info window shows, read from Lua (onPC 2.5.1.1):
+- `BuildDetails()` is a table: `BigVersion`, `CodeType`, `CompileDate` (`Oct  6 2026`, two spaces before a single-digit day), `CompileTime`, `GitHash`, `GitDate` (`2026-10-06 09:55:15 +0200`). `SerialNumber()`, `ReleaseType()` and `HostRevision()` (`Rev1`) are functions too.
+- Parameters used is the LivePatch's `CountUIChannels` (with `CountFixtures`, `CountSubFixtures`); ShowData's `ParameterCount` is the Available figure (0 on onPC).
+- Memory is `MemoryFootprint` and `MemoryLimit` in bytes, on ShowData and on its MediaPools.
+- Drives are `Root().Temp.DriveCollect`'s children: `Name`, `DriveType` (`Internal`, `Removeable`, spelt so), and `FreeSpace`/`TotalSpace` rounded to GB; the methods `GetMBFreeSpace()` and `GetMBTotalSpace()` give MB. `SelectedDrive()` is the one selected.
+- The network is `Root().MAnetSocket`: `HostName`, `Session`, `Status`, `PrimaryIP` (`No Cable` without one), `EnableSFTP` (Yes on onPC too), and `HostTypes`, one child per kind of station (`Console`, `onPC`, `PU`, `NetworkNode` and more) whose children are the stations in the session. System Info's bracketed counts (`0(8)`) aren't among them.

@@ -1760,6 +1760,113 @@ local function info()
     }
 end
 
+-- What grandMA3's System Info window shows: its build, the parameters and
+-- memory the show uses, its drives and who's on the network.
+local MONTHS = { Jan = 1, Feb = 2, Mar = 3, Apr = 4, May = 5, Jun = 6, Jul = 7, Aug = 8, Sep = 9, Oct = 10, Nov = 11, Dec = 12 }
+
+-- "Oct  6 2026" and "17:36:13" as 2026-10-06T17:36:13 (the console's own time).
+local function buildTime(date, time)
+    local month, day, year = tostring(date or ''):match('^(%a+)%s+(%d+)%s+(%d+)$')
+    if not MONTHS[month or ''] then return nil end
+    local stamp = string.format('%s-%02d-%02d', year, MONTHS[month], tonumber(day))
+    if tostring(time or ''):match('^%d%d:%d%d:%d%d$') then stamp = stamp .. 'T' .. time end
+    return stamp
+end
+
+-- "2026-10-06 09:55:15 +0200" as 2026-10-06T09:55:15+02:00.
+local function isoTime(text)
+    local date, time, sign, hours, minutes = tostring(text or ''):match('^(%d+%-%d+%-%d+) (%d+:%d+:%d+) ([+-])(%d%d)(%d%d)$')
+    if not date then return nil end
+    return date .. 'T' .. time .. sign .. hours .. ':' .. minutes
+end
+
+local function memory(object)
+    if not isHandle(object) then return nil end
+    return { usedBytes = numberProp(object, 'MemoryFootprint'), maxBytes = numberProp(object, 'MemoryLimit') }
+end
+
+local function drives()
+    local list = array()
+    local selected = hostCall(function() return SelectedDrive().name end)
+    for _, drive in ipairs(children(prop(prop(Root(), 'Temp'), 'DriveCollect'))) do
+        local function mb(method)
+            local ok, value = pcall(function() return drive[method](drive) end)
+            if ok and type(value) == 'number' then return value end
+            return nil
+        end
+        local name = displayProp(drive, 'Name')
+        list[#list + 1] = {
+            no = numberProp(drive, 'No'),
+            name = name,
+            type = displayProp(drive, 'DriveType'),
+            freeMB = mb('GetMBFreeSpace'),
+            totalMB = mb('GetMBTotalSpace'),
+            selected = name ~= nil and name == selected,
+        }
+    end
+    return list
+end
+
+-- The kinds of station System Info counts, as grandMA3 names them.
+local STATION_KINDS = { Console = 'console', onPC = 'onPC', PU = 'pu', NetworkNode = 'node' }
+
+local function network()
+    local socket = prop(Root(), 'MAnetSocket')
+    if not isHandle(socket) then return nil end
+    local counts = { console = 0, onPC = 0, pu = 0, node = 0 }
+    local list = array()
+    for _, kind in ipairs(children(prop(socket, 'HostTypes'))) do
+        local kindName = displayProp(kind, 'Name')
+        if kindName and kindName ~= 'Undefined' then
+            local count = 0
+            for _, station in ipairs(children(kind)) do
+                count = count + 1
+                local ip = displayProp(station, 'IP')
+                list[#list + 1] = {
+                    name = displayProp(station, 'Name'),
+                    type = kindName,
+                    ip = (ip and ip:match('^%d+%.%d+%.%d+%.%d+$')) and ip or nil,
+                    version = displayProp(station, 'VersionBig'),
+                }
+            end
+            if STATION_KINDS[kindName] then counts[STATION_KINDS[kindName]] = count end
+        end
+    end
+    local primary = displayProp(socket, 'PrimaryIP')
+    return {
+        hostName = displayProp(socket, 'HostName'),
+        session = displayProp(socket, 'Session'),
+        status = displayProp(socket, 'Status'),
+        ip = (primary and primary:match('^%d+%.%d+%.%d+%.%d+$')) and primary or nil,
+        sftp = yes(socket, 'EnableSFTP'),
+        counts = counts,
+        stations = list,
+    }
+end
+
+local function system()
+    local ok, build = pcall(BuildDetails)
+    if not ok or type(build) ~= 'table' then build = {} end
+    local livePatch = prop(ShowData(), 'LivePatch')
+    return {
+        serialNumber = hostCall(SerialNumber),
+        host = { type = hostCall(HostType), model = hostCall(HostSubType), os = hostCall(HostOS), revision = hostCall(HostRevision) },
+        software = {
+            version = hostCall(Version),
+            releaseType = hostCall(ReleaseType),
+            codeType = build.CodeType,
+            built = buildTime(build.CompileDate, build.CompileTime),
+            gitHash = build.GitHash,
+            gitDate = isoTime(build.GitDate),
+        },
+        parameters = { used = numberProp(livePatch, 'CountUIChannels'), available = numberProp(ShowData(), 'ParameterCount') },
+        patch = { fixtures = numberProp(livePatch, 'CountFixtures'), subfixtures = numberProp(livePatch, 'CountSubFixtures') },
+        memory = { showData = memory(ShowData()), mediaPools = memory(prop(ShowData(), 'MediaPools')) },
+        drives = drives(),
+        network = network(),
+    }
+end
+
 -- The last requests answered, newest first, for GET /log; and, with
 -- logging ticked in the window, each one written to the System Monitor
 -- (Echo: not the command line history, where it would bury everything).
@@ -1846,6 +1953,7 @@ local routes = {
     { 'GET', '^/api/v1/?$', nil, function() return welcome() end },
     { 'GET', '^/api/v1/info$', nil, function() return info() end },
     { 'GET', '^/api/v1/log$', 'read', function() return recentRequests() end },
+    { 'GET', '^/api/v1/system$', 'read', function() return system() end },
     { 'GET', '^/api/v1/object$', 'read', function(query) return readObject(query) end },
     { 'GET', '^/api/v1/patch$', 'read', function(query) return patchFixtures(query) end },
     { 'GET', '^/api/v1/fixturetypes$', 'read', function() return fixtureTypes() end },
