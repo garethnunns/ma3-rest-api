@@ -2,7 +2,7 @@
 
 What grandMA3 has been seen to do that its documentation doesn't say, or says differently. Add to it whenever grandMA3 surprises you, with the version it was seen on. The harness's fake show follows what's here.
 
-Seen on grandMA3 onPC 2.5.1 unless it says otherwise; every route answered the same on 2.5.1.1.
+Seen on grandMA3 onPC 2.5.1 unless it says otherwise; every route answered the same on 2.5.1.1, and on onPC 2.4.2.2 (`tests/live.lua` all passed, none slow).
 
 ## Plugins
 
@@ -11,7 +11,9 @@ Seen on grandMA3 onPC 2.5.1 unless it says otherwise; every route answered the s
 - `coroutine.yield(seconds)` hands control back to grandMA3 for that long. A plugin that loops without yielding freezes the console.
 - LuaSocket is there, as `require 'socket'`. With `settimeout(0)` on the server, `accept()` answers at once, so the loop can yield between checks.
 - A plugin isn't running after a show is loaded or grandMA3 restarts: it has to be started again.
+- `Import Plugin <no>` into an empty slot, while a plugin of the same name is still in the pool, names the new one `<name>#2`, and `Plugin "<name>"` won't find it until it is labelled back (`Label Plugin <no> "<name>"`). Seen on 2.4.2.2.
 - grandMA3 2.5 runs Lua 5.5, where a `for` loop's variable is read-only: assigning to one won't compile there, though it does in the Lua 5.4 the tests use.
+- grandMA3 2.4 runs Lua 5.4 (seen on 2.4.2.2), as the tests do.
 - Lua runs about a hundred times slower in grandMA3 than on its own: a million additions take 640 ms, a hundred thousand `string.format`s 190 ms. Encoding JSON is most of what a big answer costs (about 1 ms for every 1.4 KB), so answers that list everything stay lean, and the detail is in the route for one.
 
 ## The plugin's window
