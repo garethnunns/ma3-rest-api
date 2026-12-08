@@ -8,7 +8,7 @@ info:
 
     **What's allowed is set on the console.** Reading is always allowed. Creating, updating, deleting and playback are each off until allowed in the plugin's window; a command line needs creating, updating and deleting. Anything not allowed answers `403`.
 
-    **Everything is under `/api/v1`**, with CORS open, so a web page can ask it as well as a script. Ask `GET /info` first: it says the plugin's version and what's allowed.
+    **Everything is under `/api/v1`**, with CORS open, so a web page can ask it as well as a script. Ask [`GET /info`](#tag/Info/operation/getInfo) first: it says the plugin's version and what's allowed.
 
     **Each request is answered on grandMA3's own thread**, between its frames, and the console stands still while it's answered. Lua runs slowly inside grandMA3, so the routes that list everything (every sequence, the whole patch) can take a few hundred milliseconds on a big show. Ask for one thing where you can.
 
@@ -17,11 +17,11 @@ info:
     **Finding things again.** Each answer gives what it needs to come back to something:
 
     - `no` is grandMA3's own number for it: a pool item's pool number (`Sequence 7`), a cue's number (`1.5`), an executor's (`101`). Routes take these.
-    - `href` is its path under `/show`, by those numbers: ask for it to read the object, properties and all. It stays put while the show changes around it.
-    - `addr` is where grandMA3 keeps it, as places from the root (`14.9.6.2.6.1`): give it to `/object?addr=`. It moves when something before it is added or deleted, so keep `href` rather than `addr`.
+    - `href` is its path under [`/show`](#tag/Show), by those numbers: ask for it to read the object, properties and all. It stays put while the show changes around it.
+    - `addr` is where grandMA3 keeps it, as places from the root (`14.9.6.2.6.1`): give it to [`/object?addr=`](#tag/Objects/operation/getObject). It moves when something before it is added or deleted, so keep `href` rather than `addr`.
     - A timecode's tracks have a `key` and their events an `id`, by place, as they have no numbers of their own. An event's `id` changes when one before it in its sub-track is added or deleted.
 
-    **Errors** come back as `{"error": "..."}`, with `400` for a request it can't read or grandMA3 refused, `403` for what isn't allowed, `404` for what isn't there, `405` for a method a route doesn't take, and `500` for anything else. A `500` is the plugin going wrong rather than the request: it carries a `report` link for where to say so, and is written in red to grandMA3's command line history, with that link. `GET /log` has the last 100 requests, whatever they were answered.
+    **Errors** come back as `{"error": "..."}`, with `400` for a request it can't read or grandMA3 refused, `403` for what isn't allowed, `404` for what isn't there, `405` for a method a route doesn't take, and `500` for anything else. A `500` is the plugin going wrong rather than the request: it carries a `report` link for where to say so, and is written in red to grandMA3's command line history, with that link. [`GET /log`](#tag/Info/operation/getLog) has the last 100 requests, whatever they were answered.
 
     Install it from the [latest release](https://github.com/garethnunns/ma3-rest-api/releases/latest); the [README](https://github.com/garethnunns/ma3-rest-api#readme) says how.
   license:
@@ -55,12 +55,12 @@ tags:
     description: >-
       Images, gobos, symbols, videos, sounds and meshes: what each file is and where it came from.
       The files themselves aren't served.
-      Change one through its `href`: `PATCH /show/MediaPools/Images/2` with `{"properties": {"Name": "Haze"}}` renames it,
-      `DELETE /show/MediaPools/Images/2` deletes it, and `POST /show/MediaPools/Images` adds an empty one, with no file.
+      Change one through its `href`: [`PATCH /show/MediaPools/Images/2`](#tag/Show/operation/updateShowObject) with `{"properties": {"Name": "Haze"}}` renames it,
+      [`DELETE /show/MediaPools/Images/2`](#tag/Show/operation/deleteShowObject) deletes it, and [`POST /show/MediaPools/Images`](#tag/Show/operation/addShowChild) adds an empty one, with no file.
   - name: Patch
     description: Fixtures, fixture types and where their pixels are.
   - name: Objects
-    description: Any object by its address or a dotted path from the root. `/show` is usually easier.
+    description: Any object by its address or a dotted path from the root. [`/show`](#tag/Show) is usually easier.
   - name: Control
     description: >-
       Going, pausing and stopping sequences, executors, timecodes and timers, running macros,
@@ -250,7 +250,7 @@ paths:
       tags: [Playback]
       operationId: updateCue
       summary: Change a cue's timing, command, name or note
-      description: 'Needs updating allowed. Only what''s given changes. Timing and command go on its part 0, as `/sequences/{no}` reads them; for another part, use its parts route. Cues are added with `POST /command` (`Store Sequence 7 Cue 5`), as grandMA3 stores them.'
+      description: 'Needs updating allowed. Only what''s given changes. Timing and command go on its part 0, as [`/sequences/{no}`](#tag/Playback/operation/getSequence) reads them; for another part, use [its parts route](#tag/Playback/operation/updateCuePart). Cues are added with [`POST /command`](#tag/Commands/operation/runCommand) (`Store Sequence 7 Cue 5`), as grandMA3 stores them.'
       parameters:
         - $ref: '#/components/parameters/no'
         - $ref: '#/components/parameters/cue'
@@ -370,7 +370,7 @@ paths:
       tags: [Timecodes]
       operationId: listTimecodes
       summary: Every timecode, with its tracks
-      description: Tracks only count their events; ask for a track's events with `/timecodes/{no}/tracks/{key}/events`.
+      description: Tracks only count their events; ask for a track's events with [`/timecodes/{no}/tracks/{key}/events`](#tag/Timecodes/operation/getTrackEvents).
       responses:
         '200':
           description: The timecodes
@@ -945,7 +945,7 @@ paths:
         - name: pool
           in: path
           required: true
-          description: Which masters, as `GET /masters` names them.
+          description: Which masters, as [`GET /masters`](#tag/Playback/operation/getMasters) names them.
           schema: { type: string, enum: [grand, speed, playback, timing, selected] }
         - $ref: '#/components/parameters/no'
       requestBody: { $ref: '#/components/requestBodies/MasterFader' }
@@ -1191,7 +1191,7 @@ paths:
       tags: [Media]
       operationId: getImage
       summary: Single image
-      description: 'To rename or delete it, `PATCH` or `DELETE` its `href` (`/show/MediaPools/Images/2`): see Show.'
+      description: 'To rename or delete it, [`PATCH`](#tag/Show/operation/updateShowObject) or [`DELETE`](#tag/Show/operation/deleteShowObject) its `href` (`/show/MediaPools/Images/2`).'
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
@@ -1224,7 +1224,7 @@ paths:
       tags: [Media]
       operationId: getGobo
       summary: Single gobo
-      description: 'To rename or delete it, `PATCH` or `DELETE` its `href` (`/show/MediaPools/Gobos/2`): see Show.'
+      description: 'To rename or delete it, [`PATCH`](#tag/Show/operation/updateShowObject) or [`DELETE`](#tag/Show/operation/deleteShowObject) its `href` (`/show/MediaPools/Gobos/2`).'
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
@@ -1257,7 +1257,7 @@ paths:
       tags: [Media]
       operationId: getSymbol
       summary: Single symbol
-      description: 'To rename or delete it, `PATCH` or `DELETE` its `href` (`/show/MediaPools/Symbols/2`): see Show.'
+      description: 'To rename or delete it, [`PATCH`](#tag/Show/operation/updateShowObject) or [`DELETE`](#tag/Show/operation/deleteShowObject) its `href` (`/show/MediaPools/Symbols/2`).'
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
@@ -1290,7 +1290,7 @@ paths:
       tags: [Media]
       operationId: getVideo
       summary: Single video
-      description: 'To rename or delete it, `PATCH` or `DELETE` its `href` (`/show/MediaPools/Videos/2`): see Show.'
+      description: 'To rename or delete it, [`PATCH`](#tag/Show/operation/updateShowObject) or [`DELETE`](#tag/Show/operation/deleteShowObject) its `href` (`/show/MediaPools/Videos/2`).'
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
@@ -1323,7 +1323,7 @@ paths:
       tags: [Media]
       operationId: getSound
       summary: Single sound
-      description: 'To rename or delete it, `PATCH` or `DELETE` its `href` (`/show/MediaPools/Sounds/2`): see Show.'
+      description: 'To rename or delete it, [`PATCH`](#tag/Show/operation/updateShowObject) or [`DELETE`](#tag/Show/operation/deleteShowObject) its `href` (`/show/MediaPools/Sounds/2`).'
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
@@ -1356,7 +1356,7 @@ paths:
       tags: [Media]
       operationId: getMesh
       summary: Single mesh
-      description: 'To rename or delete it, `PATCH` or `DELETE` its `href` (`/show/Meshes/2`): see Show.'
+      description: 'To rename or delete it, [`PATCH`](#tag/Show/operation/updateShowObject) or [`DELETE`](#tag/Show/operation/deleteShowObject) its `href` (`/show/Meshes/2`).'
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
@@ -1603,14 +1603,14 @@ components:
       name: key
       in: path
       required: true
-      description: 'The track''s `key`, as `/timecodes` gives it: its track group and track, by place.'
+      description: 'The track''s `key`, as [`/timecodes`](#tag/Timecodes/operation/listTimecodes) gives it: its track group and track, by place.'
       schema: { type: string, pattern: '^\d+\.\d+$' }
       example: '1.2'
     eventId:
       name: id
       in: path
       required: true
-      description: 'The event''s `id`, as `/timecodes/{no}/tracks/{key}/events` gives it.'
+      description: 'The event''s `id`, as [`/timecodes/{no}/tracks/{key}/events`](#tag/Timecodes/operation/getTrackEvents) gives it.'
       schema: { type: string, pattern: '^\d+(\.\d+\.\d+)?$' }
       example: '1.1.3'
     cue:
@@ -1755,7 +1755,7 @@ components:
 
     Href:
       type: string
-      description: 'Its path under `/show`: ask for it to read the object, properties and all.'
+      description: 'Its path under [`/show`](#tag/Show): ask for it to read the object, properties and all.'
       example: /api/v1/show/DataPools/1/Sequences/7
 
     Ref:
@@ -1938,7 +1938,7 @@ components:
           example: 1500
         addr:
           type: string
-          description: 'Where grandMA3 keeps it, as places from the root: give it to `/object?addr=` to come back to it. It moves when things before it are added or deleted, so keep `href` instead.'
+          description: 'Where grandMA3 keeps it, as places from the root: give it to [`/object?addr=`](#tag/Objects/operation/getObject) to come back to it. It moves when things before it are added or deleted, so keep `href` instead.'
           example: 14.14.1.7.7.3
         path:
           type: string
@@ -2047,7 +2047,7 @@ components:
           example: Song
         addr:
           type: string
-          description: 'Where grandMA3 keeps it: see `Object.addr`.'
+          description: 'Where grandMA3 keeps it: give it to [`/object?addr=`](#tag/Objects/operation/getObject) to come back to it.'
           example: 14.14.1.7.7
         href: { $ref: '#/components/schemas/Href' }
         cueCount:
@@ -2307,7 +2307,7 @@ components:
       properties:
         key:
           type: string
-          description: 'Its track group and track, by place: what `/timecodes/{no}/tracks/{key}/events` takes.'
+          description: 'Its track group and track, by place: what [`/timecodes/{no}/tracks/{key}/events`](#tag/Timecodes/operation/getTrackEvents) takes.'
           example: '1.2'
         group:
           type: string
@@ -2534,7 +2534,7 @@ components:
           example: Wash 1
         href:
           type: string
-          description: 'The fixture, under `/show`.'
+          description: 'The fixture, under [`/show`](#tag/Show).'
           example: /api/v1/show/LivePatch/Stages/1/Fixtures/101
         grid:
           type: object
@@ -2635,7 +2635,7 @@ components:
           example: 8A2F6E10-1C3B-4D5E-9F60-7A8B9C0D1E2F
         addr:
           type: string
-          description: 'Where grandMA3 keeps it: see `Object.addr`.'
+          description: 'Where grandMA3 keeps it: give it to [`/object?addr=`](#tag/Objects/operation/getObject) to come back to it.'
           example: 14.9.4.1.4.1
         stage:
           type: string
@@ -2653,14 +2653,14 @@ components:
             name: { type: string, description: 'Its name.', example: Wash 700 }
             manufacturer: { type: string, description: 'Who makes it.', example: Acme }
             shortName: { type: string, description: 'Its short name.', example: W700 }
-            addr: { type: string, description: 'Where grandMA3 keeps it: see `Object.addr`.', example: 14.9.6.2 }
+            addr: { type: string, description: 'Where grandMA3 keeps it: give it to [`/object?addr=`](#tag/Objects/operation/getObject) to come back to it.', example: 14.9.6.2 }
         mode:
           type: object
           description: 'Its fixture type''s mode it''s patched in.'
           properties:
             no: { type: integer, description: 'Its number.', example: 1 }
             name: { type: string, description: 'Its name.', example: 16 bit }
-            addr: { type: string, description: 'Where grandMA3 keeps it: see `Object.addr`.', example: 14.9.6.2.6.1 }
+            addr: { type: string, description: 'Where grandMA3 keeps it: give it to [`/object?addr=`](#tag/Objects/operation/getObject) to come back to it.', example: 14.9.6.2.6.1 }
         patch: { $ref: '#/components/schemas/Address' }
         breaks:
           type: array
@@ -2700,7 +2700,7 @@ components:
           example: Acme
         addr:
           type: string
-          description: 'Where grandMA3 keeps it: see `Object.addr`. Give it to `/object?addr=` for the whole fixture type.'
+          description: 'Where grandMA3 keeps it: give it to [`/object?addr=`](#tag/Objects/operation/getObject) for the whole fixture type.'
           example: 14.9.6.2
         modes:
           type: array
@@ -2711,7 +2711,7 @@ components:
             properties:
               no:
                 type: integer
-                description: 'Its number: what `/fixturetypes/{no}/modes/{mode}/pixels` takes.'
+                description: 'Its number: what [`/fixturetypes/{no}/modes/{mode}/pixels`](#tag/Patch/operation/getModePixels) takes.'
                 example: 1
               name:
                 type: string
@@ -2719,7 +2719,7 @@ components:
                 example: 16 bit
               addr:
                 type: string
-                description: 'Where grandMA3 keeps it: give it to `/object?addr=` for its channels and geometry.'
+                description: 'Where grandMA3 keeps it: give it to [`/object?addr=`](#tag/Objects/operation/getObject) for its channels and geometry.'
                 example: 14.9.6.2.6.1
 
     Pixels:
