@@ -87,8 +87,33 @@ for n, line in ipairs(lines) do
   end
 end
 
+-- Each link to a route or tag goes somewhere: Redoc anchors a tag as
+-- `#/<tag>` and a route as `#/<tag>/<operationId>`, in lower case. The
+-- README's table links to the same anchors in the API docs.
+local tags, operations = {}, {}
+do
+  local tag
+  for _, line in ipairs(lines) do
+    local name = line:match('^  %- name: (%a+)%s*$')
+    if name then tags[name:lower()] = true end
+    tag = line:match('^      tags: %[(%a+)%]') or tag
+    local id = line:match('^      operationId: (%S+)')
+    if id then operations[tag:lower() .. '/' .. id:lower()] = true end
+  end
+end
+local function checkLinks(where, number, line)
+  for anchor in line:gmatch('%]%([^)#]*#/([%w/]+)%)') do
+    if not (tags[anchor] or operations[anchor]) then
+      problems[#problems + 1] = string.format('%s line %d: no section or route for #/%s', where, number, anchor)
+    end
+  end
+end
+for n, line in ipairs(lines) do checkLinks('docs/openapi.yaml', n, line) end
+local n = 0
+for line in io.lines('README.md') do n = n + 1; checkLinks('README.md', n, line) end
+
 if #problems == 0 then
-  print('docs/openapi.yaml: every field and response is described, every plain value has an example')
+  print('docs/openapi.yaml: every field and response is described, every plain value has an example, and every link goes somewhere')
 else
   for _, p in ipairs(problems) do print(p) end
   print(#problems .. ' to fix in docs/openapi.yaml')
