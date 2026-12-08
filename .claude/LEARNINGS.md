@@ -96,3 +96,4 @@ Seen on grandMA3 onPC 2.5.1 unless it says otherwise; every route answered the s
 - The Command Line History and System Monitor draw nothing for characters their font hasn't got: a line of block characters (`█`, `▀`) prints as a blank line. `#` and `@` draw.
 - `Printf` and `ErrPrintf` (red) write to the command line history and the System Monitor; `Echo` and `ErrEcho` to the System Monitor alone.
 - A mailbox script's `_ENV` isn't a plugin's: to change a global a plugin sees (to make it fail on purpose, say), set it on `_G`, and put it back.
+- Maximised, onPC lays its screen out for the monitor's full height, not its window's (1800 px against 1771 on a 3200x1800 monitor), so the bottom of it is never drawn: the last two lines of the command line history are out of sight until more come. A screenshot can't show them either.
