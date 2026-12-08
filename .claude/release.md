@@ -1,6 +1,6 @@
 # Making a release
 
-What `/patch`, `/minor` and `/major` do, once they have said how the version goes up. Pushing the tag is what publishes it: the Release workflow then runs the checks and makes the GitHub release from `docs/release-notes/<version>.md`, with the plugin's files and the spec attached, and the API docs workflow makes it the docs' latest release, with its own copy at `/<version>/`.
+What `/patch`, `/minor` and `/major` do, once they have said how the version goes up. Pushing the tag is what publishes it: the Release workflow then runs the checks and makes the GitHub release from `docs/release-notes/<version>.md`, with the plugin's files and the spec attached, and once that's done the API docs workflow makes it the docs' latest release, with its own copy at `/<version>/`.
 
 1. **Start from GitHub's.** On `main`, up to date with GitHub (`git pull --ff-only`). Work in progress is left uncommitted: it goes out in the release's own commit, with its release notes, so the change and what is said of it are one commit. Say what is uncommitted, and leave out anything that was only ever temporary (a scratch test, a probe, a file of notes), as `/commit` would.
 2. **The new version.** From `PLUGIN_VERSION` in `plugin/MA3RestAPI.lua`, bumped as asked. Set it there, in `plugin/MA3RestAPI.xml`'s `Version`, with a fourth `.0` (`0.2.0` is `0.2.0.0`), and in `docs/openapi.yaml`'s `info.version`. The Release workflow refuses a tag any of them doesn't match.

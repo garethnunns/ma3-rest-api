@@ -3,15 +3,19 @@ name: API docs
 # Checks docs/openapi.yaml, and publishes the API docs on GitHub Pages: the
 # latest release at the top, each release in its own folder, and main, not
 # released yet, in main/ (scripts/build_docs.sh). Runs when the spec changes
-# on main, and when a release is tagged, so the top is always the latest.
+# on main, and once a release is published, so the top is always the latest.
+# Only main may deploy to github-pages, so a release's docs are built after
+# the Release workflow, which runs here on main, rather than on its tag.
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
     paths: ['docs/openapi.yaml', 'redocly.yaml', 'assets/logo.*', 'scripts/build_docs.sh', '.github/workflows/docs.yml']
   pull_request:
     paths: ['docs/openapi.yaml', 'redocly.yaml', 'assets/logo.*', 'scripts/build_docs.sh', '.github/workflows/docs.yml']
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -23,6 +27,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
