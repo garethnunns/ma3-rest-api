@@ -46,7 +46,7 @@ tags:
   - name: Show
     description: Anything in the show, by path. Every object's `href` is one of these.
   - name: Playback
-    description: Sequences and their cues, running playbacks, pages and their executors, and masters.
+    description: Sequences and their cues, running playbacks and the selected sequence, pages and their executors, and masters.
   - name: Timecodes
     description: Timecode shows, their tracks and events.
   - name: Pools
@@ -306,8 +306,8 @@ paths:
     get:
       tags: [Playback]
       operationId: getPlayback
-      summary: Running Playbacks
-      description: 'What the [Running Playbacks](https://help.malighting.com/grandMA3/2.0/HTML/executor_running_playbacks.html) window shows: the sequences running, with the selected sequence and the page in use.'
+      summary: Running playbacks, selected sequence and page
+      description: 'The sequences running, as the [Running Playbacks](https://help.malighting.com/grandMA3/2.0/HTML/executor_running_playbacks.html) window lists them; the selected sequence; and the page in use.'
       responses:
         '200':
           description: The running sequences, the selected sequence and the page in use
