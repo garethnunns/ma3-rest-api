@@ -322,6 +322,11 @@ if playbackToo then
       act('/timecodes/9001/pause')
       act('/timecodes/9001/off')
       act('/macros/9001/go')
+      for _, mode in ipairs({ 'highlight', 'solo', 'freeze', 'preview', 'blind' }) do
+        act('/programmer/' .. mode, { on = true }, '(on)')
+        act('/programmer/' .. mode, { on = false }, '(off)')
+      end
+      act('/programmer/clear', { scope = 'all' })
 
       -- Changing a cue, a part, and the test timecode's markers.
       local function change(method, path, body, label, test)

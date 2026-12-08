@@ -61,8 +61,8 @@ tags:
     description: Any object by its address or a dotted path from the root. `/show` is usually easier.
   - name: Control
     description: >-
-      Going, pausing and stopping sequences, executors, timecodes and timers, running macros, and
-      setting faders. Each needs playback allowed, and runs the command an operator would type.
+      Going, pausing and stopping sequences, executors, timecodes and timers, running macros,
+      setting faders, the programmer's modes and clearing it. Each needs playback allowed, and runs the command an operator would type.
   - name: Commands
     description: Anything typed on the command line. Needs creating, updating and deleting all allowed.
 
@@ -999,6 +999,54 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /programmer/{mode}:
+    post:
+      tags: [Control]
+      operationId: programmerMode
+      summary: Turn highlight, solo, freeze, preview or blind on or off
+      description: 'Needs playback allowed. Runs `Blind On`, `Blind Off`, or `Blind` alone to toggle it as its key does. grandMA3 adds its default object, as it would typed: `Highlight On` runs as `Highlight On Selection`. Which modes are on can''t be read back: grandMA3 shows them only on its screen.'
+      parameters:
+        - name: mode
+          in: path
+          required: true
+          description: 'Which mode.'
+          schema: { type: string, enum: [highlight, solo, freeze, preview, blind] }
+          example: blind
+      requestBody:
+        required: false
+        description: 'Whether to turn it on or off: with no body, it toggles.'
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                on: { type: boolean, description: '`true` turns it on, `false` off.', example: true }
+            example: { on: true }
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /programmer/clear:
+    post:
+      tags: [Control]
+      operationId: programmerClear
+      summary: Clear the programmer
+      description: 'Needs playback allowed. With no body it clears as the Clear key does: the selection, then active values, then everything. `scope` clears one of them.'
+      requestBody:
+        required: false
+        description: 'What to clear: with no body, as the key does.'
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                scope: { type: string, enum: [selection, active, all], description: '`selection` (ClearSelection), `active` (ClearActive) or `all` (ClearAll).', example: all }
+            example: { scope: all }
+      responses:
+        '200': { $ref: '#/components/responses/Ran' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
   /images:
     get:
       tags: [Media]

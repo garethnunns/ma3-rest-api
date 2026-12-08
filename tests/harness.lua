@@ -523,6 +523,28 @@ check('a key set to do something on release does it', commands[#commands] == 'Of
 executor.KEYUSECUSTOMCOMMAND = 'Yes'; executor.KEYCOMMAND = 'Goto Page 1.101 Cue 3'
 T.answer('POST', '/api/v1/pages/1/executors/101/press')
 check('a custom key command runs as read', commands[#commands] == 'Goto Page 1.101 Cue 3')
+
+-- The programmer's modes.
+status, body = T.answer('POST', '/api/v1/programmer/highlight', '{"on": true}')
+check('a mode on', status == 200 and commands[#commands] == 'Highlight On', json(body))
+status, body = T.answer('POST', '/api/v1/programmer/freeze', '{"on": false}')
+check('a mode off', status == 200 and commands[#commands] == 'Freeze Off', json(body))
+status, body = T.answer('POST', '/api/v1/programmer/solo')
+check('a mode toggled, as its key does', status == 200 and commands[#commands] == 'Solo', json(body))
+status, body = T.answer('POST', '/api/v1/programmer/blind', '{"on": "yes"}')
+check('on that isn\'t true or false is 400', status == 400, json(body))
+status, body = T.answer('POST', '/api/v1/programmer/lowlight')
+check('a mode it hasn\'t is 404', status == 404, json(body))
+status, body = T.answer('POST', '/api/v1/programmer/clear')
+check('clear, as its key does', status == 200 and commands[#commands] == 'Clear', json(body))
+status, body = T.answer('POST', '/api/v1/programmer/clear', '{"scope": "all"}')
+check('clear all', status == 200 and commands[#commands] == 'ClearAll', json(body))
+status, body = T.answer('POST', '/api/v1/programmer/clear', '{"scope": "everything"}')
+check('a clear it hasn\'t is 400', status == 400, json(body))
+T.state.allowed.playback = false
+status, body = T.answer('POST', '/api/v1/programmer/blind')
+check('a mode needs playback allowed', status == 403, json(body))
+T.state.allowed.playback = true
 executor.KEYUSECUSTOMCOMMAND = 'No'; executor.KEYPRESS = 'Goto'
 status = T.answer('POST', '/api/v1/pages/1/executors/101/press')
 check('a Goto key, which asks for a cue, is 400', status == 400)

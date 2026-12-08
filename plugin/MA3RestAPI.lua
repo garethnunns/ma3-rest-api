@@ -1600,6 +1600,33 @@ local function act(object, kind, action)
     return runCommand(verb .. ' ' .. commandAddr(object))
 end
 
+-- The programmer's modes: highlight, solo, freeze, preview and blind, each
+-- turned on or off with its keyword (`Blind On`), or toggled as its key
+-- would be. Which are on can't be read back: they show only as icons in
+-- the command line's status bar, late, and Freeze not even there.
+local MODES = { highlight = 'Highlight', solo = 'Solo', freeze = 'Freeze', preview = 'Preview', blind = 'Blind' }
+
+local function setMode(mode, body)
+    local keyword = MODES[mode]
+    if not keyword then error({ status = 404, message = 'No programmer mode ' .. tostring(mode) }, 0) end
+    local on = body and body.on
+    if on ~= nil and type(on) ~= 'boolean' then error({ status = 400, message = 'Send {"on": true} or {"on": false}, or nothing to toggle it' }, 0) end
+    if on == nil then return runCommand(keyword) end
+    return runCommand(keyword .. (on and ' On' or ' Off'))
+end
+
+-- Clear as its key does (selection, then active values, then all), or one
+-- of them by name.
+local CLEARS = { selection = 'ClearSelection', active = 'ClearActive', all = 'ClearAll' }
+
+local function clearProgrammer(body)
+    local scope = body and body.scope
+    if scope == nil then return runCommand('Clear') end
+    local keyword = CLEARS[scope]
+    if not keyword then error({ status = 400, message = 'scope is selection, active or all, or left out to clear as the key does' }, 0) end
+    return runCommand(keyword)
+end
+
 -- {"value": 0 to 100, "fader": "master"}; the fader is the master unless
 -- given, and only a sequence or executor has the others.
 local function setFader(object, body, others)
@@ -1820,6 +1847,8 @@ local routes = {
     { 'POST', '^/api/v1/timers/(%d+)/(%a+)$', 'playback', function(_, _, no, action)
         return act(findIn(DataPool().Timers, no, 'timer'), 'timer', action)
     end },
+    { 'POST', '^/api/v1/programmer/clear$', 'playback', function(_, body) return clearProgrammer(body) end },
+    { 'POST', '^/api/v1/programmer/(%a+)$', 'playback', function(_, body, mode) return setMode(mode, body) end },
     { 'POST', '^/api/v1/macros/(%d+)/(%a+)$', 'playback', function(_, _, no, action)
         return act(findIn(DataPool().Macros, no, 'macro'), 'macro', action)
     end },
