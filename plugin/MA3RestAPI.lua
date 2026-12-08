@@ -2336,7 +2336,8 @@ local function buildWindow(allowedNow, port, logging)
     logBox.PluginComponent = componentHandle
     logBox.Clicked = 'MA3RestAPILog'
     logBox.State = logging and 1 or 0
-    logBox.ActiveBackColor = themeColour('Button', 'BackgroundPlease')
+    -- A setting rather than something allowed, so not green when ticked.
+    logBox.ActiveBackColor = logBox.BackColor
     logBox.ActiveTextColor = logBox.TextColor
     logBox.SelectedIconColor = logBox.TextColor
     ticks[#ticks + 1] = logBox

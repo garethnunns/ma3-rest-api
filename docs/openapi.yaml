@@ -55,6 +55,8 @@ tags:
     description: >-
       Images, gobos, symbols, videos, sounds and meshes: what each file is and where it came from.
       The files themselves aren't served.
+      Change one through its `href`: `PATCH /show/MediaPools/Images/2` with `{"properties": {"Name": "Haze"}}` renames it,
+      `DELETE /show/MediaPools/Images/2` deletes it, and `POST /show/MediaPools/Images` adds an empty one, with no file.
   - name: Patch
     description: Fixtures, fixture types and where their pixels are.
   - name: Objects
@@ -697,7 +699,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Go+ Sequence 7', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -710,7 +717,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Go- Sequence 7', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -723,7 +735,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Pause Sequence 7', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -736,7 +753,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Off Sequence 7', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -759,7 +781,12 @@ paths:
                 cue: { type: number, description: The cue's number., example: 1.5 }
             example: { cue: 1.5 }
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Goto Sequence 7 Cue 1.5', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -787,7 +814,12 @@ paths:
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/executor'
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Go+ Page 1.101', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -801,7 +833,12 @@ paths:
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/executor'
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Go- Page 1.101', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -815,7 +852,12 @@ paths:
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/executor'
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Pause Page 1.101', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -829,7 +871,12 @@ paths:
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/executor'
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Off Page 1.101', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -844,7 +891,12 @@ paths:
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/executor'
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Flash On Page 1.101', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -859,7 +911,12 @@ paths:
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/executor'
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Flash Off Page 1.101', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -906,7 +963,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Go+ Timecode 5', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -919,7 +981,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Pause Timecode 5', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -962,7 +1029,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Off Timecode 5', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -975,7 +1047,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Go+ Timer 25', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -988,7 +1065,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Pause Timer 25', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1001,7 +1083,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Off Timer 25', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1014,7 +1101,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Go+ Macro 3', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1042,7 +1134,12 @@ paths:
                 on: { type: boolean, description: '`true` turns it on, `false` off.', example: true }
             example: { on: true }
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'Blind On', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1063,7 +1160,12 @@ paths:
                 scope: { type: string, enum: [selection, active, all], description: '`selection` (ClearSelection), `active` (ClearActive) or `all` (ClearAll).', example: all }
             example: { scope: all }
       responses:
-        '200': { $ref: '#/components/responses/Ran' }
+        '200':
+          description: 'The command it ran, and what grandMA3 said'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ran' }
+              example: { command: 'ClearAll', result: OK }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/NotAllowed' }
   /images:
@@ -1089,6 +1191,7 @@ paths:
       tags: [Media]
       operationId: getImage
       summary: Single image
+      description: 'To rename or delete it, `PATCH` or `DELETE` its `href` (`/show/MediaPools/Images/2`): see Show.'
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
@@ -1121,6 +1224,7 @@ paths:
       tags: [Media]
       operationId: getGobo
       summary: Single gobo
+      description: 'To rename or delete it, `PATCH` or `DELETE` its `href` (`/show/MediaPools/Gobos/2`): see Show.'
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
@@ -1153,6 +1257,7 @@ paths:
       tags: [Media]
       operationId: getSymbol
       summary: Single symbol
+      description: 'To rename or delete it, `PATCH` or `DELETE` its `href` (`/show/MediaPools/Symbols/2`): see Show.'
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
@@ -1185,6 +1290,7 @@ paths:
       tags: [Media]
       operationId: getVideo
       summary: Single video
+      description: 'To rename or delete it, `PATCH` or `DELETE` its `href` (`/show/MediaPools/Videos/2`): see Show.'
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
@@ -1217,6 +1323,7 @@ paths:
       tags: [Media]
       operationId: getSound
       summary: Single sound
+      description: 'To rename or delete it, `PATCH` or `DELETE` its `href` (`/show/MediaPools/Sounds/2`): see Show.'
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
@@ -1249,6 +1356,7 @@ paths:
       tags: [Media]
       operationId: getMesh
       summary: Single mesh
+      description: 'To rename or delete it, `PATCH` or `DELETE` its `href` (`/show/Meshes/2`): see Show.'
       parameters:
         - $ref: '#/components/parameters/no'
       responses:
@@ -1595,22 +1703,6 @@ components:
           example: { inDelay: 1, inFade: 4 }
 
   responses:
-    Ran:
-      description: 'The command it ran, and what grandMA3 said'
-      content:
-        application/json:
-          schema:
-            type: object
-            properties:
-              command:
-                type: string
-                description: 'The command, as it was typed. Left out when there was nothing to run, as releasing a key that does nothing on release.'
-                example: 'Go+ Sequence 7'
-              result:
-                type: string
-                description: 'What grandMA3 answered: `OK` once it''s run.'
-                example: OK
-          example: { command: 'Go+ Sequence 7', result: OK }
     FaderSet:
       description: 'The fader and where it was put'
       content:
@@ -1708,6 +1800,19 @@ components:
           type: string
           description: 'Where to ask what''s allowed.'
           example: /api/v1/info
+
+    Ran:
+      type: object
+      description: 'The command a request ran on the command line, and what grandMA3 said.'
+      properties:
+        command:
+          type: string
+          description: 'The command, as it was typed. Left out when there was nothing to run, as releasing a key that does nothing on release.'
+          example: 'Go+ Sequence 7'
+        result:
+          type: string
+          description: 'What grandMA3 answered: `OK` once it''s run, or `Nothing to do`.'
+          example: OK
 
     Log:
       type: object
