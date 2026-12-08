@@ -30,7 +30,7 @@ The first time it starts in a show it adds its logo: an Image and an Appearance 
 
 The [API docs](https://garethnunns.github.io/ma3-rest-api/) have every route, what it takes and what it answers, with examples; [`docs/openapi.yaml`](docs/openapi.yaml) is the same as an OpenAPI 3.1 spec, for generating a client or trying it in Postman or Insomnia.
 
-Everything is under `/api/v1`. Errors come back as `{"error": "..."}` with a status: 400 for a request it can't read, 403 for what isn't allowed, 404 for what isn't there. A 500 is the plugin going wrong: it has a `report` link to [the issues](https://github.com/garethnunns/ma3-rest-api/issues), where it's worth saying so, and is written to grandMA3's System Monitor in red. Tick **Log requests to the System Monitor** in the plugin's window to have every request written there too.
+Everything is under `/api/v1`. Errors come back as `{"error": "..."}` with a status: 400 for a request it can't read, 403 for what isn't allowed, 404 for what isn't there. A 500 is the plugin going wrong: it has a `report` link to [the issues](https://github.com/garethnunns/ma3-rest-api/issues), where it's worth saying so, and is written in red to grandMA3's command line history, with that link. Tick **Log requests to the System Monitor** in the plugin's window to have every request written there too.
 
 | Route | Needs | What it answers |
 |---|---|---|

@@ -94,3 +94,5 @@ Seen on grandMA3 onPC 2.5.1 unless it says otherwise; every route answered the s
 - `GetPath(Enums.PathType.Library)` is `C:/ProgramData/MALightingTechnology/gma3_library` on onPC; a media item's `FilePath` is its folder (`.../gma3_library/media/images`), with `FileName` separate. Not every `PathType` name exists: `Images`, `Shows`, `Plugins` and `Media` are nil.
 - A console's SFTP (user and password `madata`) shows grandMA3's own folder, the one `gma3_library` is in, as `/`. onPC doesn't serve SFTP.
 - The Command Line History and System Monitor draw nothing for characters their font hasn't got: a line of block characters (`█`, `▀`) prints as a blank line. `#` and `@` draw.
+- `Printf` and `ErrPrintf` (red) write to the command line history and the System Monitor; `Echo` and `ErrEcho` to the System Monitor alone.
+- A mailbox script's `_ENV` isn't a plugin's: to change a global a plugin sees (to make it fail on purpose, say), set it on `_G`, and put it back.

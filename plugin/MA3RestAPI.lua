@@ -1761,8 +1761,10 @@ local function info()
 end
 
 -- The last requests answered, newest first, for GET /log; and, with
--- logging ticked in the window, each one written to the System Monitor.
--- Anything that fails inside the plugin (a 500) is written there always.
+-- logging ticked in the window, each one written to the System Monitor
+-- (Echo: not the command line history, where it would bury everything).
+-- Anything that fails inside the plugin (a 500) is written to the command
+-- line history as well, always, in red, with where to report it.
 local LOG_SIZE = 100
 
 local function logRequest(method, target, status, ms, result)
@@ -1780,9 +1782,9 @@ local function logRequest(method, target, status, ms, result)
     local line = string.format('%s: %s %s %d (%d ms)', pluginName, method, target, status, ms)
     if entry.error then line = line .. ': ' .. tostring(entry.error) end
     if status >= 500 then
-        pcall(ErrPrintf, line)
+        pcall(ErrPrintf, line .. '. Please report it: ' .. SUPPORT .. '/issues')
     elseif state.logRequests then
-        pcall(Printf, line)
+        pcall(Echo, line)
     end
 end
 

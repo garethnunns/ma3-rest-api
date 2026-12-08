@@ -207,6 +207,7 @@ function GlobalVars() return vars end
 function GetVar(store, name) return store[name] end
 function SetVar(store, name, value) store[name] = value end
 function Printf() end
+function Echo() end
 function ErrPrintf() end
 local commands = {}
 -- grandMA3 2.5.1.1 answers OK.
@@ -614,10 +615,11 @@ check('a failure inside the plugin is 500 with where to report it', status == 50
 DataPool = realDataPool
 
 -- The request log: the newest first, kept to 100, and to the System Monitor
--- only when ticked, apart from a 500, which always goes there in red.
+-- only when ticked, apart from a 500, which always goes to the command line
+-- history too, in red, with where to report it.
 local printed, errored = {}, {}
-local realPrintf, realErrPrintf = Printf, ErrPrintf
-Printf = function(line) printed[#printed + 1] = line end
+local realEcho, realErrPrintf = Echo, ErrPrintf
+Echo = function(line) printed[#printed + 1] = line end
 ErrPrintf = function(line) errored[#errored + 1] = line end
 T.state.recent, T.state.logRequests = nil, false
 T.logRequest('GET', '/api/v1/info', 200, 3, {})
@@ -627,8 +629,9 @@ T.logRequest('GET', '/api/v1/nothing', 404, 1, { error = 'Unknown path /api/v1/n
 check('a request is printed when ticked', printed[1] and printed[1]:find('GET /api/v1/nothing 404 (1 ms): Unknown path', 1, true), printed[1])
 T.state.logRequests = false
 T.logRequest('POST', '/api/v1/macros/3/go', 500, 2, { error = 'something broke' })
-check('a 500 is always printed, in red', #printed == 1 and errored[1] and errored[1]:find('500', 1, true), errored[1])
-Printf, ErrPrintf = realPrintf, realErrPrintf
+check('a 500 is always printed, in red, with where to report it', #printed == 1 and errored[1]
+  and errored[1]:find('500 (2 ms): something broke. Please report it: https://github.com/garethnunns/ma3-rest-api/issues', 1, true), errored[1])
+Echo, ErrPrintf = realEcho, realErrPrintf
 status, body = T.answer('GET', '/api/v1/log')
 check('GET /log lists the newest first', status == 200 and body.logging == false and #body.requests == 3
   and body.requests[1].status == 500 and body.requests[1].error == 'something broke'

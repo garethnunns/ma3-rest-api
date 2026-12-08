@@ -21,7 +21,7 @@ info:
     - `addr` is where grandMA3 keeps it, as places from the root (`14.9.6.2.6.1`): give it to `/object?addr=`. It moves when something before it is added or deleted, so keep `href` rather than `addr`.
     - A timecode's tracks have a `key` and their events an `id`, by place, as they have no numbers of their own. An event's `id` changes when one before it in its sub-track is added or deleted.
 
-    **Errors** come back as `{"error": "..."}`, with `400` for a request it can't read or grandMA3 refused, `403` for what isn't allowed, `404` for what isn't there, `405` for a method a route doesn't take, and `500` for anything else. A `500` is the plugin going wrong rather than the request: it carries a `report` link for where to say so, and is written to grandMA3's System Monitor in red. `GET /log` has the last 100 requests, whatever they were answered.
+    **Errors** come back as `{"error": "..."}`, with `400` for a request it can't read or grandMA3 refused, `403` for what isn't allowed, `404` for what isn't there, `405` for a method a route doesn't take, and `500` for anything else. A `500` is the plugin going wrong rather than the request: it carries a `report` link for where to say so, and is written in red to grandMA3's command line history, with that link. `GET /log` has the last 100 requests, whatever they were answered.
 
     Install it from the [latest release](https://github.com/garethnunns/ma3-rest-api/releases/latest); the [README](https://github.com/garethnunns/ma3-rest-api#readme) says how.
   license:
@@ -100,7 +100,7 @@ paths:
       operationId: getLog
       summary: The last requests answered
       description: |
-        The last 100 requests, newest first, kept while the plugin runs and gone when it stops. With "Log requests to the System Monitor" ticked in the plugin's window, each one is also written to grandMA3's System Monitor; a `500` always is.
+        The last 100 requests, newest first, kept while the plugin runs and gone when it stops. With "Log requests to the System Monitor" ticked in the plugin's window, each one is also written to grandMA3's System Monitor; a `500` always goes to the command line history too, in red.
       responses:
         '200':
           description: The requests, newest first
@@ -1820,7 +1820,7 @@ components:
       properties:
         logging:
           type: boolean
-          description: 'Whether each request is written to the System Monitor, as ticked in the plugin''s window. A `500` always is.'
+          description: 'Whether each request is written to the System Monitor, as ticked in the plugin''s window. A `500` always goes to the command line history, in red.'
           example: false
         requests:
           type: array
