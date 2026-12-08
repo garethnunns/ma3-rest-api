@@ -1,14 +1,15 @@
 name: API docs
 
 # Checks docs/openapi.yaml, builds it into one page with Redoc, and
-# publishes that, with the spec beside it, on GitHub Pages.
+# publishes that, with the spec and the logo (as its favicon) beside it, on
+# GitHub Pages.
 
 on:
   push:
     branches: [main]
-    paths: ['docs/openapi.yaml', 'redocly.yaml', '.github/workflows/docs.yml']
+    paths: ['docs/openapi.yaml', 'redocly.yaml', 'assets/logo.*', '.github/workflows/docs.yml']
   pull_request:
-    paths: ['docs/openapi.yaml', 'redocly.yaml', '.github/workflows/docs.yml']
+    paths: ['docs/openapi.yaml', 'redocly.yaml', 'assets/logo.*', '.github/workflows/docs.yml']
   workflow_dispatch:
 
 permissions:
@@ -33,6 +34,12 @@ jobs:
           mkdir -p site
           npx --yes @redocly/cli@2 build-docs docs/openapi.yaml --output site/index.html
           cp docs/openapi.yaml site/openapi.yaml
+      - name: Give it the logo as its favicon
+        run: |
+          cp assets/logo.svg site/favicon.svg
+          cp assets/logo.png site/favicon.png
+          sed -i 's|<head>|<head><link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="icon" type="image/png" sizes="128x128" href="favicon.png"><link rel="apple-touch-icon" href="favicon.png">|' site/index.html
+          grep -q 'rel="icon"' site/index.html || { echo "No <head> to put the favicon in"; exit 1; }
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
