@@ -105,7 +105,7 @@ local running = obj('Sequence', { NAME = 'Song', NO = 7, PRIORITY = 'LTP', TRACK
 rawset(running, '_running', true); rawset(running, '_fader', 80.0)
 local stopped = obj('Sequence', { NAME = 'Sequence 12', NO = 12 }, { obj('Cue', { NAME = 'OffCue' }), cue(0, 'CueZero'), cue(1000, 'Cue 1') })
 rawset(stopped, '_fader', 100.0)
-function Object:HasActivePlayback() return rawget(self, '_running') or false end
+function Object:IsRunningPlayback() return rawget(self, '_running') or false end
 function Object:GetFader() return rawget(self, '_fader') end
 function Object:SetFader(options) rawset(self, '_fader', options.value); rawset(self, '_token', options.token) end
 -- Its command-line address: `Sequence 7`, or as set (`Page 1.101`).
@@ -153,7 +153,7 @@ local timersPool = obj('Timers', { NAME = 'Timers', NO = 16 }, {
 })
 -- A timecode: a marker track, then a track driving the running sequence,
 -- its events (out of order, as they can be) under a time range and sub-track.
-local function event(time, name, cueObject) return obj('CmdEvent', { NAME = name, TIME = time, CUEDESTINATION = cueObject }, {}, { cuedestination = cueObject }) end
+local function event(time, name, cueObject) return obj('CmdEvent', { NAME = name, TOKEN = name, TIME = time, CUEDESTINATION = cueObject }, {}, { cuedestination = cueObject }) end
 local track = obj('Track', { NAME = 'Song - Sequence', NO = 1, TARGET = running }, {
   obj('TimeRange', { NAME = 'TimeRange 1' }, {
     obj('CmdSubTrack', { NAME = 'CmdSubTrack 1', NO = 1 }, {
@@ -162,7 +162,7 @@ local track = obj('Track', { NAME = 'Song - Sequence', NO = 1, TARGET = running 
   }),
 }, { target = running })
 local timecode = obj('Timecode', { NAME = 'Song', NO = 5, RAWOFFSETTCSLOT = 16777216 * 10, FRAMEREADOUT = 'S1<30 fps>', CURSOR = '1m2:15' }, {
-  obj('TrackGroup', { NAME = 'TRACK', NO = 1 }, { obj('MarkerTrack', { NAME = 'Marker', NO = 0 }), track }),
+  obj('TrackGroup', { NAME = 'TRACK', NO = 1 }, { obj('MarkerTrack', { NAME = 'Marker', NO = 0 }, { obj('Marker', { NAME = 'Chorus', START = '30.000000', DURATION = 4.0 }), obj('Marker', { NAME = 'Point', START = '50.000000', DURATION = 4976035000.0 }) }), track }),
 })
 local timecodesPool = obj('Timecodes', { NAME = 'Timecodes', NO = 15 }, { timecode })
 
@@ -254,6 +254,7 @@ check('updating is refused until allowed', status == 403, json(body))
 T.state.allowed.update = true
 status, body = T.answer('PATCH', '/api/v1/object?path=Patch.FixtureTypes.1', '{"properties":{"Name":"Renamed"}}')
 check('updating once allowed', status == 200 and fixtureType._props.NAME == 'Renamed', json(body))
+check('it says what changed, as a list', json(body.changed) == '["Name"]', json(body.changed))
 status, body = T.answer('PATCH', '/api/v1/object?path=Patch.FixtureTypes.1', '{"properties":')
 check('bad JSON is 400', status == 400, json(body))
 
@@ -354,6 +355,60 @@ status, body = T.answer('GET', '/api/v1/timecodes/5/tracks/9.9/events')
 check('an unknown track is 404', status == 404, json(body))
 status, body = T.answer('GET', '/api/v1/timecodes/6')
 check('an unknown timecode is 404', status == 404, json(body))
+
+-- Changing a timecode's events and markers.
+status, body = T.answer('GET', '/api/v1/timecodes/5/tracks/1.2/events')
+ev = body.events or {}
+check('each event has its id and href', ev[1] and ev[1].id == '1.1.2' and ev[3].id == '1.1.3' and ev[1].href:match('^/api/v1/show/'), json(ev[1]))
+status, body = T.answer('GET', '/api/v1/timecodes/5/tracks/1.1/events')
+ev = body.events or {}
+check('a marker track lists its markers', status == 200 and #ev == 2 and ev[1].id == '1' and ev[1].timeSeconds == 30
+  and ev[1].durationSeconds == 4 and ev[1].name == 'Chorus', json(body))
+check('a marker with no length has no duration', ev[2] and ev[2].name == 'Point' and ev[2].durationSeconds == nil, json(ev[2]))
+status, body = T.answer('GET', '/api/v1/timecodes/5')
+check('a marker track counts its markers', body.tracks and body.tracks[1].eventCount == 2, json(body.tracks))
+T.state.allowed.update = false
+status, body = T.answer('PATCH', '/api/v1/timecodes/5/tracks/1.2/events/1.1.3', '{"timeSeconds": 25}')
+check('changing an event needs updating allowed', status == 403, json(body))
+T.state.allowed.update = true
+status, body = T.answer('PATCH', '/api/v1/timecodes/5/tracks/1.2/events/1.1.3', '{"timeSeconds": 25, "cue": 1, "token": "Goto"}')
+check('an event\'s time, cue and token change', status == 200 and body.id == '1.1.3' and body.timeSeconds == 25 and body.cue and body.cue.number == 1
+  and body.token == 'Goto', json(body))
+status, body = T.answer('PATCH', '/api/v1/timecodes/5/tracks/1.2/events/1.1.3', '{"cue": 99}')
+check('a cue its sequence hasn\'t is 400', status == 400, json(body))
+status, body = T.answer('PATCH', '/api/v1/timecodes/5/tracks/1.2/events/1.1.3', '{"timeSeconds": -1}')
+check('a time before 0 is 400', status == 400, json(body))
+status, body = T.answer('PATCH', '/api/v1/timecodes/5/tracks/1.2/events/9.9.9', '{"timeSeconds": 1}')
+check('an unknown event is 404', status == 404, json(body))
+status, body = T.answer('POST', '/api/v1/timecodes/5/tracks/1.2/events', '{"timeSeconds": 30, "cue": 1.5}')
+check('an event is added to the first sub-track', status == 200 and body.id == '1.1.4' and body.timeSeconds == 30 and body.cue.number == 1.5, json(body))
+status, body = T.answer('POST', '/api/v1/timecodes/5/tracks/1.2/events', '{"cue": 1.5}')
+check('an event needs its time', status == 400, json(body))
+status, body = T.answer('DELETE', '/api/v1/timecodes/5/tracks/1.2/events/1.1.4')
+check('an event is deleted, and answers what it was', status == 200 and body.deleted and body.deleted.timeSeconds == 30, json(body))
+status, body = T.answer('GET', '/api/v1/timecodes/5/tracks/1.2/events')
+check('and is gone', #(body.events or {}) == 3, json(body))
+status, body = T.answer('POST', '/api/v1/timecodes/5/tracks/1.1/events', '{"timeSeconds": 60, "name": "Outro"}')
+check('a marker is added', status == 200 and body.id == '3' and body.timeSeconds == 60 and body.name == 'Outro', json(body))
+status, body = T.answer('PATCH', '/api/v1/timecodes/5/tracks/1.1/events/3', '{"durationSeconds": 0}')
+check('a duration of 0 is 400: grandMA3 won\'t take it', status == 400, json(body))
+status, body = T.answer('PATCH', '/api/v1/timecodes/5/tracks/1.1/events/3', '{"durationSeconds": 8}')
+check('a marker\'s duration changes', status == 200 and body.durationSeconds == 8, json(body))
+status, body = T.answer('DELETE', '/api/v1/timecodes/5/tracks/1.1/events/3')
+check('a marker is deleted', status == 200 and body.deleted and body.deleted.name == 'Outro', json(body))
+
+-- Changing a cue's timing.
+status, body = T.answer('PATCH', '/api/v1/sequences/7/cues/1', '{"inFade": 2, "outDelay": 0.5, "name": "Verse 2", "command": "Macro 1"}')
+check('a cue\'s timing, command and name change', status == 200 and body.inFade == 2 and body.outDelay == 0.5 and body.name == 'Verse 2'
+  and body.command == 'Macro 1', json(body))
+status, body = T.answer('PATCH', '/api/v1/sequences/7/cues/1', '{"inFade": "slow"}')
+check('a fade that isn\'t seconds is 400', status == 400, json(body))
+status, body = T.answer('PATCH', '/api/v1/sequences/7/cues/99', '{"inFade": 1}')
+check('an unknown cue is 404', status == 404, json(body))
+status, body = T.answer('PATCH', '/api/v1/sequences/7/cues/1.5/parts/10', '{"inDelay": 1}')
+check('a part\'s timing changes', status == 200 and body.part == 10 and body.inDelay == 1, json(body))
+status, body = T.answer('PATCH', '/api/v1/sequences/7/cues/1.5/parts/3', '{"inDelay": 1}')
+check('an unknown part is 404', status == 404, json(body))
 
 -- The pools ----------------------------------------------------------------------
 

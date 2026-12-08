@@ -40,7 +40,7 @@ Seen on grandMA3 onPC 2.5.1 unless it says otherwise; every route answered the s
 
 - Every sequence starts with `OffCue` (no number) and `CueZero` (number 0); the cues after them are numbered in thousandths: cue 1 is `no` 1000, cue 1.5 is 1500.
 - A cue's timing, command and note are on its parts, part 0 first. A part's `no` is its part number (0, 10, 15), not its place.
-- `sequence:HasActivePlayback()` says whether it's running, and `sequence.CurrentCue` is its current cue, as an object, whether it's running or not. `sequence:GetFader({})` is its master level, 0 to 100.
+- `sequence:IsRunningPlayback()` says whether it's running. `HasActivePlayback()` does too, but on 2.5.1.1 writes `LUA API function "HasActivePlayback" is deprecated` to the System Monitor each time, so a list of every sequence floods it. `sequence.CurrentCue` is its current cue, as an object, whether it's running or not. `sequence:GetFader({})` is its master level, 0 to 100.
 - `SelectedSequence()` and `CurrentExecPage()` are the selected sequence and the executor page in use.
 - `object:ToAddr()` is its command-line address: `Sequence 7`, `Page 30.101`, `Macro 1`, `Timecode 1`, `Timer 1`, `Master 2.1` (the grand master). A cue's is `Sequence 1.1000`, its `no`, so a cue is addressed by hand: `Sequence 1 Cue 1`.
 - `GetFader({token = ...})` and `SetFader({value, token, faderEnabled})` take `FaderMaster`, `FaderX`, `FaderTemp`, `FaderRate`, `FaderSpeed`, `FaderCrossFade`; an unknown token is read as the master, without an error. Masters answer `GetFader` too.
@@ -49,13 +49,15 @@ Seen on grandMA3 onPC 2.5.1 unless it says otherwise; every route answered the s
 - `Go+`, `Go-`, `Goto Sequence 7 Cue 3`, `Pause` and `Off` on a sequence, `Go+ Page 1.101` and `Off Page 1.101` on an executor, all do what they say. `Off` puts its rate fader back to 50. Storing a cue starts the sequence running.
 - `SetFader` without a token sets the master; an executor's fader is its sequence's master. What it reads back is a float a little under what was set (`59.999996`).
 - An executor's key: `KeyPress` is its function (`Top`, `Go+`, `Flash`), `KeyUnpress` what it does on release, and with `KeyUseCustomCommand` `Yes`, `KeyCommand` is run instead: read back with the executor in it already (`Goto Cue 3` reads `Goto Page 9001.101 Cue 3`), as `KeyAddExecutor` is `Yes`. On the command line, `Flash`, `Temp` and `Black` take `On` and `Off` (`Flash Page 1.101` alone latches it on), and `Swop` is `Swap` (`Swop On` isn't found). `Select Page 1.101` makes it the selected sequence.
-- A timer: `Go+` starts it, `Pause` holds it, `Off` resets it to `0.00`. `HasActivePlayback()` answers nothing at all on one.
+- A timer: `Go+` starts it, `Pause` holds it, `Off` resets it to `0.00`. `HasActivePlayback()` and `IsRunningPlayback()` answer nothing at all on one.
 - A page's children are its `Executor`s, numbered as on the console (101 and up), each with the `Object` assigned to it and `GetFader({})`.
 
 ## Timecodes
 
 - A timecode holds track groups, each of tracks: a marker track (no target) and those driving a `Target` (a sequence, say). A track holds time ranges, each of `CmdSubTrack`s, each of `CmdEvent`s.
-- An event's `time` is seconds from the timecode's start; its `name` is what it fires (`Go+`, `Off`), and its `CueDestination` the cue, as an object. Events aren't always in time order.
+- An event's `time` is seconds from the timecode's start, and set as seconds (`'5.5'`). Its `Token` is what it fires: a number natively, `Go+` shown; setting it (`'Goto'`, `'Off'`) renames the event to match. Its `CueDestination` is the cue, as an object, and has to be set as one (`event.CueDestination = cue`): given as text, `'3'` is read as Root's third child (Interfaces) and `'Cue 3'` as nothing. Events aren't always in time order.
+- `Acquire()` on a `CmdSubTrack` adds an event (`Go+`, no cue), and on the `MarkerTrack` a `Marker`. A marker holds `Start` (ticks natively, seconds shown and set) and `Duration` (seconds); a new one's duration is `57595d15h36m12.00`, grandMA3's no length, and it won't take `0` or `0.0` back, only `0.01` and up.
+- A cue part's `CueInFade`, `CueOutFade`, `CueInDelay` and `CueOutDelay` are set as seconds (`'2.5'`).
 - `RawOffsetTCSlot` is the offset in ticks, 2^24 a second. `Duration` can be nonsense (`57595d15h36m12:00`).
 - `SelectedTimecode()` is the timecode selected by the user running the plugin.
 - `Cursor` is where a timecode is, as it shows it (`4m14:28`: minutes, seconds and frames at its readout's rate; `12:15` is 12.5 s at 30 fps), with or without the display role. Setting it to seconds (`'12.5'`) moves it, playing or not; `Goto Timecode 1 Time 20` answers `OK` but doesn't. `Go+` and `Off` start and stop one (its `HasActivePlayback()`), but an empty one has no length, so its cursor can't move until it has a `Duration`.

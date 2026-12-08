@@ -215,6 +215,9 @@ expect('GET', '/nothing', 404)
 expect('GET', '/sequences/99999', 404)
 if not info.allowed.update then expect('PATCH', '/show/DataPool', 403) else skip('PATCH refused: updating is allowed') end
 if not info.allowed.playback then expect('POST', '/macros/1/go', 403) else skip('POST refused: playback is allowed') end
+-- Refused or not there, either way nothing changes.
+expect('PATCH', '/sequences/99999/cues/1', info.allowed.update and 404 or 403)
+expect('PATCH', '/timecodes/99999/tracks/1.1/events/1', info.allowed.update and 404 or 403)
 
 -- Playback, with --playback only: in a throwaway show, as it stores test
 -- objects (cues storing whatever's in the programmer) and runs them.
@@ -319,6 +322,35 @@ if playbackToo then
       act('/timecodes/9001/pause')
       act('/timecodes/9001/off')
       act('/macros/9001/go')
+
+      -- Changing a cue, a part, and the test timecode's markers.
+      local function change(method, path, body, label, test)
+        local status, answer = request(method, path, body)
+        local ok = status == 200 and (test == nil or test(answer))
+        report(ok, method .. ' ' .. path .. (label and (' ' .. label) or ''), 'answered ' .. status .. ' ' .. tostring(answer and (answer.error or MA3RestAPITest.encode(answer))))
+        return answer
+      end
+      change('PATCH', '/sequences/9001/cues/2', { inFade = 2.5, outDelay = 0.5, note = 'API' }, nil,
+        function(c) return near(c.inFade, 2.5) and near(c.outDelay, 0.5) and c.note == 'API' end)
+      change('PATCH', '/sequences/9001/cues/2/parts/0', { inDelay = 1 }, nil, function(p) return near(p.inDelay, 1) end)
+      -- A new timecode has no tracks, so a marker is added to the first
+      -- timecode that has a marker track, and deleted again.
+      local _, all = request('GET', '/timecodes')
+      local markerTrack, markerTimecode
+      for _, timecode in ipairs(all and all.timecodes or {}) do
+        for _, track in ipairs(timecode.tracks or {}) do
+          if track.target == nil and not markerTrack then markerTrack, markerTimecode = track.key, timecode.no end
+        end
+      end
+      if markerTrack then
+        local path = '/timecodes/' .. markerTimecode .. '/tracks/' .. markerTrack .. '/events'
+        local added = change('POST', path, { timeSeconds = 10, name = 'Test' }, '(a marker)', function(m) return near(m.timeSeconds, 10) and m.name == 'Test' end)
+        if added and added.id then
+          change('PATCH', path .. '/' .. added.id, { timeSeconds = 12, durationSeconds = 4 }, nil,
+            function(m) return near(m.timeSeconds, 12) and near(m.durationSeconds, 4) end)
+          change('DELETE', path .. '/' .. added.id, nil, nil, function(d) return d.deleted and d.deleted.name == 'Test' end)
+        end
+      else skip('timecode events: no timecode has a marker track') end
 
       for _, text in ipairs({ 'Delete Page 9001 /NoConfirm', 'Delete Sequence 9001 /NoConfirm', 'Delete Timer 9001 /NoConfirm',
         'Delete Macro 9001 /NoConfirm', 'Delete Timecode 9001 /NoConfirm' }) do command(text) end

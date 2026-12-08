@@ -787,6 +787,15 @@ local function call(object, method, ...)
     return nil
 end
 
+-- Whether a sequence is running. HasActivePlayback still works in 2.5.1.1
+-- but writes a deprecation warning to the System Monitor each time; earlier
+-- versions may not have IsRunningPlayback.
+local function isRunning(object)
+    local value = call(object, 'IsRunningPlayback')
+    if value == nil then value = call(object, 'HasActivePlayback') end
+    return value == true
+end
+
 -- A fader's level, 0 to 100, to hundredths: grandMA3 reads back a little
 -- under what was set (59.999996 for 60).
 local function faderLevel(object)
@@ -868,7 +877,7 @@ local function describeSequence(sequence, withCues, sequencesHref)
         addr = addr(sequence),
         href = href,
         cueCount = #cues,
-        running = call(sequence, 'HasActivePlayback') and true or false,
+        running = isRunning(sequence),
         currentCue = cueSummary(prop(sequence, 'CurrentCue'), href),
         fader = faderLevel(sequence),
     }
@@ -894,7 +903,7 @@ local function sequencesList(query)
     local pool = DataPool().Sequences
     local href = showHref(pool)
     for _, sequence in ipairs(children(pool)) do
-        if not onlyRunning or call(sequence, 'HasActivePlayback') then
+        if not onlyRunning or isRunning(sequence) then
             list[#list + 1] = describeSequence(sequence, false, href)
         end
     end
@@ -907,12 +916,69 @@ local function findSequence(no)
     return sequence
 end
 
+local function findCue(sequence, number)
+    local wanted = tonumber(number)
+    for _, cue in ipairs(cueList(sequence)) do
+        if wanted and cueNumber(cue) == wanted then return cue end
+    end
+    error({ status = 404, message = 'No cue ' .. tostring(number) .. ' in sequence ' .. tostring(poolNo(sequence)) }, 0)
+end
+
+-- What a part takes, as the answers name it, and as grandMA3 names it.
+local PART_TIMES = { inFade = 'CueInFade', outFade = 'CueOutFade', inDelay = 'CueInDelay', outDelay = 'CueOutDelay', commandDelay = 'CommandDelay' }
+local PART_TEXT = { command = 'Command' }
+
+local function applyPart(part, body)
+    for field, property in pairs(PART_TIMES) do
+        local value = body[field]
+        if value ~= nil then
+            if type(value) ~= 'number' or value < 0 then
+                error({ status = 400, message = field .. ' must be a number of seconds, 0 or more' }, 0)
+            end
+            local ok, failure = pcall(function() part:Set(property, tostring(value)) end)
+            if not ok then error({ status = 400, message = 'Could not set ' .. field .. ': ' .. tostring(failure) }, 0) end
+        end
+    end
+    for field, property in pairs(PART_TEXT) do
+        if body[field] ~= nil then
+            local ok, failure = pcall(function() part:Set(property, tostring(body[field])) end)
+            if not ok then error({ status = 400, message = 'Could not set ' .. field .. ': ' .. tostring(failure) }, 0) end
+        end
+    end
+end
+
+-- A cue's timing and command are its part 0's, as the answers give them;
+-- its name and note are the cue's own.
+local function updateCue(no, number, body)
+    body = body or {}
+    local sequence = findSequence(no)
+    local cue = findCue(sequence, number)
+    local part = children(cue)[1]
+    if part then applyPart(part, body) end
+    for _, field in ipairs({ 'name', 'note' }) do
+        if body[field] ~= nil then
+            local ok, failure = pcall(function() cue:Set(field == 'name' and 'Name' or 'Note', tostring(body[field])) end)
+            if not ok then error({ status = 400, message = 'Could not set ' .. field .. ': ' .. tostring(failure) }, 0) end
+        end
+    end
+    return describeCue(cue, showHref(sequence))
+end
+
+local function updatePart(no, number, partNo, body)
+    local sequence = findSequence(no)
+    local cue = findCue(sequence, number)
+    local part = childByNumber(cue, tonumber(partNo))
+    if not part then error({ status = 404, message = 'No part ' .. tostring(partNo) .. ' in cue ' .. tostring(number) }, 0) end
+    applyPart(part, body or {})
+    return describePart(part)
+end
+
 local function playback()
     local running = array()
     local pool = DataPool().Sequences
     local href = showHref(pool)
     for _, sequence in ipairs(children(pool)) do
-        if call(sequence, 'HasActivePlayback') then running[#running + 1] = describeSequence(sequence, false, href) end
+        if isRunning(sequence) then running[#running + 1] = describeSequence(sequence, false, href) end
     end
     local selected = SelectedSequence and SelectedSequence() or nil
     local page = CurrentExecPage and CurrentExecPage() or nil
@@ -1092,7 +1158,7 @@ local function describeExecutor(executor, pageNo)
     if not isHandle(object) then object = prop(executor, 'Object') end
     local no = poolNo(executor)
     local running
-    if isHandle(object) and className(object) == 'Sequence' then running = call(object, 'HasActivePlayback') == true end
+    if isHandle(object) and className(object) == 'Sequence' then running = isRunning(object) end
     return {
         no = no,
         id = (pageNo and no) and (pageNo .. '.' .. no) or nil,
@@ -1218,12 +1284,28 @@ local function offsetSeconds(timecode)
     return (tonumber(native(timecode, 'RawOffsetTCSlot')) or 0) / TICKS_PER_SECOND
 end
 
+-- A marker track holds its markers itself, each with a start and a
+-- duration; any other holds time ranges, each of sub-tracks of events.
+local function isMarkerTrack(track)
+    return className(track) == 'MarkerTrack'
+end
+
+-- Each event with its id: its place in the marker track (`3`), or its time
+-- range, sub-track and place in that (`1.1.3`), each counted from 1.
 local function trackEvents(track)
     local events = {}
-    for _, timeRange in ipairs(children(track)) do
-        for _, subTrack in ipairs(children(timeRange)) do
-            for _, event in ipairs(children(subTrack)) do
-                if prop(event, 'time') ~= nil then events[#events + 1] = event end
+    if isMarkerTrack(track) then
+        for place, marker in ipairs(children(track)) do
+            events[#events + 1] = { id = tostring(place), object = marker }
+        end
+        return events
+    end
+    for rangePlace, timeRange in ipairs(children(track)) do
+        for subPlace, subTrack in ipairs(children(timeRange)) do
+            for place, event in ipairs(children(subTrack)) do
+                if prop(event, 'time') ~= nil then
+                    events[#events + 1] = { id = rangePlace .. '.' .. subPlace .. '.' .. place, object = event }
+                end
             end
         end
     end
@@ -1231,6 +1313,7 @@ local function trackEvents(track)
 end
 
 local function trackEventCount(track)
+    if isMarkerTrack(track) then return childCount(track) end
     local count = 0
     for _, timeRange in ipairs(children(track)) do
         for _, subTrack in ipairs(children(timeRange)) do count = count + childCount(subTrack) end
@@ -1298,23 +1381,151 @@ local function findTrack(timecode, key)
     return track
 end
 
-local function timecodeEvents(no, key)
+-- A marker with no length has a duration of 57595 days: grandMA3's way of
+-- saying none, as it won't take 0.
+local NO_DURATION = 1e8
+
+-- A marker's start reads in ticks, so it's read as grandMA3 shows it:
+-- seconds. Its duration is in seconds either way.
+local function describeEvent(entry, track, targetHref)
+    local object = entry.object
+    if isMarkerTrack(track) then
+        local duration = numberProp(object, 'Duration')
+        return {
+            id = entry.id,
+            href = showHref(object),
+            timeSeconds = number(displayProp(object, 'Start')),
+            durationSeconds = (duration and duration < NO_DURATION) and duration or nil,
+            name = trim(cleanName(prop(object, 'name'))),
+        }
+    end
+    local described = {
+        id = entry.id,
+        href = showHref(object),
+        timeSeconds = tonumber(prop(object, 'time')),
+        -- Token as grandMA3 shows it (`Go+`); its native value is a number.
+        token = trim(cleanName(displayProp(object, 'Token') or prop(object, 'name'))),
+    }
+    local cue = prop(object, 'cuedestination')
+    if isHandle(cue) then described.cue = cueSummary(cue, targetHref) end
+    return described
+end
+
+local function findTimecodeTrack(no, key)
     local timecode = findIn(DataPool().Timecodes, no, 'timecode')
-    local track = findTrack(timecode, key)
+    return timecode, findTrack(timecode, key)
+end
+
+local function timecodeEvents(no, key)
+    local timecode, track = findTimecodeTrack(no, key)
     local target = prop(track, 'target')
     local targetHref = isHandle(target) and showHref(target) or nil
     local events = array()
-    for _, event in ipairs(trackEvents(track)) do
-        local described = {
-            timeSeconds = tonumber(prop(event, 'time')),
-            token = trim(cleanName(prop(event, 'name'))),
-        }
-        local cue = prop(event, 'cuedestination')
-        if isHandle(cue) then described.cue = cueSummary(cue, targetHref) end
-        events[#events + 1] = described
-    end
+    for _, entry in ipairs(trackEvents(track)) do events[#events + 1] = describeEvent(entry, track, targetHref) end
     table.sort(events, function(a, b) return (a.timeSeconds or 0) < (b.timeSeconds or 0) end)
     return { offsetSeconds = offsetSeconds(timecode), target = ref(target), events = events }
+end
+
+local function findEvent(track, id)
+    for _, entry in ipairs(trackEvents(track)) do
+        if entry.id == id then return entry end
+    end
+    error({ status = 404, message = 'No event ' .. tostring(id) .. ' in that track' }, 0)
+end
+
+local function setOrRefuse(object, name, value)
+    local ok, failure = pcall(function() object:Set(name, tostring(value)) end)
+    if not ok then error({ status = 400, message = 'Could not set ' .. name .. ': ' .. tostring(failure) }, 0) end
+end
+
+local function seconds(body, name)
+    local value = body[name]
+    if value == nil then return nil end
+    if type(value) ~= 'number' or value < 0 then
+        error({ status = 400, message = name .. ' must be a number of seconds, 0 or more' }, 0)
+    end
+    return value
+end
+
+-- Sets what the body gives on an event or marker. A cue is set as the cue
+-- itself: grandMA3 reads a number given as text as some other object.
+local function applyEvent(object, track, body)
+    body = body or {}
+    local time = seconds(body, 'timeSeconds')
+    if isMarkerTrack(track) then
+        if time then setOrRefuse(object, 'Start', time) end
+        local duration = seconds(body, 'durationSeconds')
+        if duration == 0 then
+            error({ status = 400, message = 'grandMA3 won\'t take a duration of 0: give more, or leave it out for a marker with no length' }, 0)
+        end
+        if duration then setOrRefuse(object, 'Duration', duration) end
+        if body.name ~= nil then setOrRefuse(object, 'Name', body.name) end
+        return
+    end
+    if time then setOrRefuse(object, 'Time', time) end
+    if body.token ~= nil then setOrRefuse(object, 'Token', body.token) end
+    if body.cue ~= nil then
+        local target = prop(track, 'target')
+        if not (isHandle(target) and className(target) == 'Sequence') then
+            error({ status = 400, message = 'This track doesn\'t drive a sequence, so its events have no cue' }, 0)
+        end
+        local wanted = tonumber(body.cue)
+        local found
+        for _, cue in ipairs(cueList(target)) do
+            if wanted and cueNumber(cue) == wanted then found = cue end
+        end
+        if not found then error({ status = 400, message = 'No cue ' .. tostring(body.cue) .. ' in its sequence' }, 0) end
+        local ok, failure = pcall(function() object.CueDestination = found end)
+        if not ok then error({ status = 400, message = 'Could not set its cue: ' .. tostring(failure) }, 0) end
+    end
+end
+
+local function answerEvent(object, track)
+    local target = prop(track, 'target')
+    for _, entry in ipairs(trackEvents(track)) do
+        if entry.object == object then
+            return describeEvent(entry, track, isHandle(target) and showHref(target) or nil)
+        end
+    end
+    return nil
+end
+
+-- A new event goes in the track's first sub-track, a new marker in the
+-- marker track. A track with no sub-track yet has none to put it in.
+local function addEvent(no, key, body)
+    local _, track = findTimecodeTrack(no, key)
+    if not (body and body.timeSeconds ~= nil) then
+        error({ status = 400, message = 'timeSeconds is needed' }, 0)
+    end
+    local holder = track
+    if not isMarkerTrack(track) then
+        local timeRange = children(track)[1]
+        holder = timeRange and children(timeRange)[1]
+        if not holder then
+            error({ status = 400, message = 'That track has no events to add beside yet: record one in grandMA3 first' }, 0)
+        end
+    end
+    local ok, object = pcall(function() return holder:Acquire() end)
+    if not ok or not isHandle(object) then error({ status = 400, message = 'Could not add an event' }, 0) end
+    applyEvent(object, track, body)
+    return answerEvent(object, track)
+end
+
+local function updateEvent(no, key, id, body)
+    local _, track = findTimecodeTrack(no, key)
+    local entry = findEvent(track, id)
+    applyEvent(entry.object, track, body)
+    return answerEvent(entry.object, track)
+end
+
+local function deleteEvent(no, key, id)
+    local _, track = findTimecodeTrack(no, key)
+    local entry = findEvent(track, id)
+    local described = answerEvent(entry.object, track)
+    local object = entry.object
+    local ok, failure = pcall(function() object:Parent():Delete(object.index) end)
+    if not ok then error({ status = 400, message = 'Could not delete event ' .. id .. ': ' .. tostring(failure) }, 0) end
+    return { deleted = described }
 end
 
 
@@ -1329,12 +1540,12 @@ end
 local function require_permission(permission)
     if not allowed(permission) then
         error({ status = 403, message = 'This MA3 REST API does not allow ' .. permission ..
-            '. Allow it in the plugin\'s settings on the console.' }, 0)
+            '. Allow it in the plugin\'s window on the console.' }, 0)
     end
 end
 
 local function setProperties(object, values)
-    local changed = {}
+    local changed = array()
     for name, value in pairs(values or {}) do
         local ok, failure = pcall(function() object:Set(name, tostring(value)) end)
         if not ok then
@@ -1564,6 +1775,16 @@ local routes = {
     end },
     { 'GET', '^/api/v1/timecodes/(%d+)/tracks/(%d+%.%d+)/events$', 'read',
         function(_, _, no, key) return timecodeEvents(no, key) end },
+    { 'POST', '^/api/v1/timecodes/(%d+)/tracks/(%d+%.%d+)/events$', 'create',
+        function(_, body, no, key) return addEvent(no, key, body) end },
+    { 'PATCH', '^/api/v1/timecodes/(%d+)/tracks/(%d+%.%d+)/events/([%d%.]+)$', 'update',
+        function(_, body, no, key, id) return updateEvent(no, key, id, body) end },
+    { 'DELETE', '^/api/v1/timecodes/(%d+)/tracks/(%d+%.%d+)/events/([%d%.]+)$', 'delete',
+        function(_, _, no, key, id) return deleteEvent(no, key, id) end },
+    { 'PATCH', '^/api/v1/sequences/([%d%.]+)/cues/([%d%.]+)$', 'update',
+        function(_, body, no, number) return updateCue(no, number, body) end },
+    { 'PATCH', '^/api/v1/sequences/([%d%.]+)/cues/([%d%.]+)/parts/(%d+)$', 'update',
+        function(_, body, no, number, part) return updatePart(no, number, part, body) end },
     { 'GET', '^/api/v1/appearances$', 'read', function() return appearances() end },
     { 'GET', '^/api/v1/macros$', 'read', function() return macros() end },
     { 'GET', '^/api/v1/macros/(%d+)$', 'read', function(_, _, no) return macro(no) end },

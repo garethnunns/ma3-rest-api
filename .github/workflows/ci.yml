@@ -18,6 +18,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y lua5.4
       - name: Tests
         run: lua5.4 tests/harness.lua
+      - name: Every field in the API docs is described
+        run: lua5.4 tests/spec.lua
       # grandMA3 2.5 runs Lua 5.5, which refuses some of what 5.4 allows
       # (assigning to a for loop's variable), so the tests run on it too.
       - name: Build Lua 5.5

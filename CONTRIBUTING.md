@@ -31,7 +31,7 @@ To try it in grandMA3, copy `plugin/MA3RestAPI.lua` and `plugin/MA3RestAPI.xml` 
 
 ## The API docs
 
-[`docs/openapi.yaml`](docs/openapi.yaml) is an OpenAPI 3.1 spec of every route. The API docs workflow lints it with [Redocly](https://redocly.com/docs/cli/) and builds it into the [API docs](https://garethnunns.github.io/ma3-rest-api/) with Redoc, on GitHub Pages, whenever it changes on `main`. A change to a route changes it, and the README's table, too. To check it before pushing: `npx @redocly/cli lint docs/openapi.yaml`, and `npx @redocly/cli build-docs docs/openapi.yaml` writes the page to `redoc-static.html` to look at.
+[`docs/openapi.yaml`](docs/openapi.yaml) is an OpenAPI 3.1 spec of every route. The API docs workflow lints it with [Redocly](https://redocly.com/docs/cli/) and builds it into the [API docs](https://garethnunns.github.io/ma3-rest-api/) with Redoc, on GitHub Pages, whenever it changes on `main`. A change to a route changes it, and the README's table, too. Every field and response in it has a description, and every plain value an example that looks like a real answer (made up, not from a real show): `lua5.4 tests/spec.lua` checks, as CI does. To check it before pushing: `npx @redocly/cli lint docs/openapi.yaml`, and `npx @redocly/cli build-docs docs/openapi.yaml` writes the page to `redoc-static.html` to look at.
 
 ## Running the tests
 
