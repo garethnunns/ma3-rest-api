@@ -44,9 +44,9 @@ versions() {
 
 # What search engines and link previews are told, the same on every page but
 # for its title, address and version. The share picture is the README's.
-DESCRIPTION="API docs for MA3 REST API, a free grandMA3 plugin that serves the show over plain HTTP and JSON: read sequences, cues, the patch, timecode shows, media and the pools, and, once allowed on the console, change them, run playback and send commands."
-SHARE_ALT="The MA3 REST API plugin's window in grandMA3, running on port 8089"
-REPO=https://github.com/garethnunns/ma3-rest-api
+DESCRIPTION="API docs for MAson, a free grandMA3 plugin that serves the show over plain HTTP and JSON: read sequences, cues, the patch, timecode shows, media and the pools, and, once allowed on the console, change them, run playback and send commands."
+SHARE_ALT="MAson's logo, beside its window in grandMA3, running on port 8089"
+REPO=https://github.com/garethnunns/mason
 
 # The tags that go first in a page's <head>: $1 its title, $2 its address,
 # $3 its canonical address, $4 its version ('' for main), $5 'noindex' to
@@ -61,7 +61,7 @@ head_tags() {
 <link rel="canonical" href="$canonical">
 <meta name="theme-color" content="#000000">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="MA3 REST API">
+<meta property="og:site_name" content="MAson">
 <meta property="og:title" content="$title">
 <meta property="og:description" content="$DESCRIPTION">
 <meta property="og:url" content="$url">
@@ -79,7 +79,7 @@ head_tags() {
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="128x128" href="favicon.png">
 <link rel="apple-touch-icon" href="favicon.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"MA3 REST API","description":"$DESCRIPTION","url":"$BASE","image":"${BASE}share.png","codeRepository":"$REPO","programmingLanguage":"Lua","runtimePlatform":"grandMA3","license":"$REPO/blob/main/LICENSE","author":{"@type":"Person","name":"Gareth Nunns","url":"https://github.com/garethnunns"}$json_version}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"MAson","description":"$DESCRIPTION","url":"$BASE","image":"${BASE}share.png","codeRepository":"$REPO","programmingLanguage":"Lua","runtimePlatform":"grandMA3","license":"$REPO/blob/main/LICENSE","author":{"@type":"Person","name":"Gareth Nunns","url":"https://github.com/garethnunns"}$json_version}</script>
 EOF
 }
 
@@ -110,23 +110,23 @@ build() {
   grep -q 'og:image' "$dir/index.html" || { echo "No <head> in $dir/index.html for its tags"; exit 1; }
 }
 
-BASE=${DOCS_URL:-https://garethnunns.github.io/ma3-rest-api/}
-TAGLINE='grandMA3 over plain HTTP and JSON'
+BASE=${DOCS_URL:-https://garethnunns.github.io/mason/}
+TAGLINE='A REST API for grandMA3'
 
 rm -rf "$out"
 if [ -n "$latest" ]; then
-  build "v$latest" '' "$(versions "The latest release, $latest." '')" '' "MA3 REST API docs - $TAGLINE" "$BASE" "$latest"
+  build "v$latest" '' "$(versions "The latest release, $latest." '')" '' "MAson docs - $TAGLINE" "$BASE" "$latest"
 else
-  build "$main" '' "$(versions 'main, not released yet.' '')" '' "MA3 REST API docs - $TAGLINE" "$BASE" ''
+  build "$main" '' "$(versions 'main, not released yet.' '')" '' "MAson docs - $TAGLINE" "$BASE" ''
 fi
 for version in "${releases[@]}"; do
   # The latest's own folder is the same page as the top, so it points there.
   canonical="$BASE$version/"
   if [ "$version" = "$latest" ]; then canonical=$BASE; fi
-  build "v$version" "$version" "$(versions "Version $version." '../')" '../' "MA3 REST API $version docs - $TAGLINE" "$canonical" "$version"
+  build "v$version" "$version" "$(versions "Version $version." '../')" '../' "MAson $version docs - $TAGLINE" "$canonical" "$version"
 done
 build "$main" main "$(versions 'main, not released yet: what the next release will have.' '../')" '../' \
-  "MA3 REST API docs, not released yet - $TAGLINE" "${BASE}main/" '' 'noindex,follow'
+  "MAson docs, not released yet - $TAGLINE" "${BASE}main/" '' 'noindex,follow'
 
 # The picture link previews show, and a sitemap of what's to be found:
 # the top and each release, not main.

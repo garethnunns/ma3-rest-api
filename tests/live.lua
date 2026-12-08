@@ -24,9 +24,9 @@ local base = url:gsub('/+$', '') .. '/api/v1'
 local SLOW_MS = 660
 
 -- The plugin's own JSON decoder.
-MA3RestAPITest = {}
-assert(loadfile('plugin/MA3RestAPI.lua'))('MA3 REST API')
-local decode = MA3RestAPITest.decode
+MAsonTest = {}
+assert(loadfile('plugin/MAson.lua'))('MAson')
+local decode = MAsonTest.decode
 
 local failures, skipped, slow = 0, 0, {}
 local function report(ok, name, detail)
@@ -40,8 +40,8 @@ local function request(method, path, body, from)
   local file
   if body ~= nil then
     -- os.tmpname is the drive's root on Windows, which can't be written.
-    file = (os.getenv('TEMP') or os.getenv('TMPDIR') or '/tmp') .. '/ma3restapi-' .. os.time() .. '-' .. math.random(1000000) .. '.json'
-    local out = assert(io.open(file, 'wb')); out:write(MA3RestAPITest.encode(body)); out:close()
+    file = (os.getenv('TEMP') or os.getenv('TMPDIR') or '/tmp') .. '/mason-' .. os.time() .. '-' .. math.random(1000000) .. '.json'
+    local out = assert(io.open(file, 'wb')); out:write(MAsonTest.encode(body)); out:close()
     data = string.format(' -H "Content-Type: application/json" --data-binary "@%s"', file)
   end
   local command = string.format('curl -s -m 60 -X %s%s -w "\\n%%{http_code} %%{time_total}" "%s%s"', method, data, from or base, path)
@@ -254,7 +254,7 @@ if playbackToo then
       end
       for _, text in ipairs({
         'Store Sequence 9001 Cue 1 /NoConfirm', 'Store Sequence 9001 Cue 2 /NoConfirm', 'Store Sequence 9001 Cue 3 /NoConfirm',
-        'Label Sequence 9001 "MA3 REST API test"', 'Store Timer 9001 /NoConfirm', 'Store Macro 9001 /NoConfirm',
+        'Label Sequence 9001 "MAson test"', 'Store Timer 9001 /NoConfirm', 'Store Macro 9001 /NoConfirm',
         'Store Timecode 9001 /NoConfirm', 'Store Page 9001 /NoConfirm', 'Assign Sequence 9001 At Page 9001.101',
       }) do command(text) end
       request('PATCH', '/show/DataPool/Timecodes/9001', { properties = { Duration = '1m' } })
@@ -342,7 +342,7 @@ if playbackToo then
       local function change(method, path, body, label, test)
         local status, answer = request(method, path, body)
         local ok = status == 200 and (test == nil or test(answer))
-        report(ok, method .. ' ' .. path .. (label and (' ' .. label) or ''), 'answered ' .. status .. ' ' .. tostring(answer and (answer.error or MA3RestAPITest.encode(answer))))
+        report(ok, method .. ' ' .. path .. (label and (' ' .. label) or ''), 'answered ' .. status .. ' ' .. tostring(answer and (answer.error or MAsonTest.encode(answer))))
         return answer
       end
       change('PATCH', '/sequences/9001/cues/2', { inFade = 2.5, outDelay = 0.5, note = 'API' }, nil,

@@ -1,4 +1,4 @@
--- Runs plugin/MA3RestAPI.lua outside grandMA3, against a small fake show, and
+-- Runs plugin/MAson.lua outside grandMA3, against a small fake show, and
 -- checks what each route answers.  lua5.4 tests/harness.lua
 local failures = 0
 local function check(name, ok, detail)
@@ -249,18 +249,18 @@ local commands = {}
 -- grandMA3 2.5.1.1 answers OK.
 function Cmd(command) commands[#commands + 1] = command; return 'OK' end
 
-MA3RestAPITest = {}
-local Main = assert(loadfile(arg[1] or 'plugin/MA3RestAPI.lua'))('MA3 REST API', nil, nil, nil)
-local T = MA3RestAPITest
+MAsonTest = {}
+local Main = assert(loadfile(arg[1] or 'plugin/MAson.lua'))('MAson', nil, nil, nil)
+local T = MAsonTest
 local function json(v) return T.encode(v) end
 T.state.allowed = { read = true, create = false, update = false, delete = false, playback = false }
 
 local status, body = T.answer('GET', '/api/v1/info')
 for _, path in ipairs({ '/', '/api/v1', '/api/v1/' }) do
   local s, b = T.answer('GET', path)
-  check('GET ' .. path .. ' says where the docs are', s == 200 and b.name == 'MA3 REST API' and b.docs:match('^https://') and b.info == '/api/v1/info', json(b))
+  check('GET ' .. path .. ' says where the docs are', s == 200 and b.name == 'MAson' and b.docs:match('^https://') and b.info == '/api/v1/info', json(b))
 end
-check('info answers', status == 200 and body.name == 'MA3 REST API' and body.api == 1, json(body))
+check('info answers', status == 200 and body.name == 'MAson' and body.api == 1, json(body))
 check('info says what is allowed', body.allowed.read == true and body.allowed.delete == false and body.allowed.playback == false)
 T.state.allowed.read = false
 status, body = T.answer('GET', '/api/v1/patch')
@@ -666,7 +666,7 @@ check('a request is printed when ticked', printed[1] and printed[1]:find('GET /a
 T.state.logRequests = false
 T.logRequest('POST', '/api/v1/macros/3/go', 500, 2, { error = 'something broke' })
 check('a 500 is always printed, in red, with where to report it', #printed == 1 and errored[1]
-  and errored[1]:find('500 (2 ms): something broke. Please report it: https://github.com/garethnunns/ma3-rest-api/issues', 1, true), errored[1])
+  and errored[1]:find('500 (2 ms): something broke. Please report it: https://github.com/garethnunns/mason/issues', 1, true), errored[1])
 Echo, ErrPrintf = realEcho, realErrPrintf
 status, body = T.answer('GET', '/api/v1/log')
 check('GET /log lists the newest first', status == 200 and body.logging == false and #body.requests == 3

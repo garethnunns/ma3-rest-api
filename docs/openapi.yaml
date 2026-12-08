@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
-  title: MA3 REST API
-  version: 0.3.0
-  summary: A grandMA3 show over plain HTTP and JSON.
+  title: MAson
+  version: 0.4.0
+  summary: A REST API for grandMA3, serving the show over plain HTTP and JSON.
   description: |
     A grandMA3 plugin that serves the show over plain HTTP, so other programs can read it and, once allowed, change it.
 
@@ -23,13 +23,13 @@ info:
 
     **Errors** come back as `{"error": "..."}`, with `400` for a request it can't read or grandMA3 refused, `403` for what isn't allowed, `404` for what isn't there, `405` for a method a route doesn't take, and `500` for anything else. A `500` is the plugin going wrong rather than the request: it carries a `report` link for where to say so, and is written in red to grandMA3's command line history, with that link. [`GET /log`](#/info/getlog) has the last 100 requests, whatever they were answered.
 
-    Install it from the [latest release](https://github.com/garethnunns/ma3-rest-api/releases/latest); the [README](https://github.com/garethnunns/ma3-rest-api#readme) says how.
+    Install it from the [latest release](https://github.com/garethnunns/mason/releases/latest); the [README](https://github.com/garethnunns/mason#readme) says how.
   license:
     name: MIT
     identifier: MIT
   contact:
-    name: MA3 REST API on GitHub
-    url: https://github.com/garethnunns/ma3-rest-api
+    name: MAson on GitHub
+    url: https://github.com/garethnunns/mason
 servers:
   - url: http://{console}:{port}/api/v1
     description: grandMA3, onPC or a console, running the plugin
@@ -1744,7 +1744,7 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
-          example: { error: This MA3 REST API does not allow update. Allow it in the plugin's window on the console. }
+          example: { error: MAson does not allow update. Allow it in the plugin's window on the console. }
     NotFound:
       description: 'Nothing there'
       content:
@@ -1765,7 +1765,7 @@ components:
         report:
           type: string
           description: 'Only on a `500`, which is the plugin going wrong rather than the request: where to report it.'
-          example: https://github.com/garethnunns/ma3-rest-api/issues
+          example: https://github.com/garethnunns/mason/issues
 
     Href:
       type: string
@@ -1796,8 +1796,8 @@ components:
       properties:
         name:
           type: string
-          description: 'Always `MA3 REST API`: what answered.'
-          example: MA3 REST API
+          description: 'Always `MAson`: what answered.'
+          example: MAson
         version:
           type: string
           description: 'The plugin''s version.'
@@ -1809,7 +1809,7 @@ components:
         docs:
           type: string
           description: 'Where these docs are.'
-          example: https://garethnunns.github.io/ma3-rest-api/
+          example: https://garethnunns.github.io/mason/
         info:
           type: string
           description: 'Where to ask what''s allowed.'
@@ -1992,8 +1992,8 @@ components:
       properties:
         name:
           type: string
-          description: 'Always `MA3 REST API`: what answered.'
-          example: MA3 REST API
+          description: 'Always `MAson`: what answered.'
+          example: MAson
         version:
           type: string
           description: 'The plugin''s version: check it against the least a client needs.'

@@ -9,7 +9,7 @@ body:
     id: version
     attributes:
       label: Plugin version
-      description: '`version` in `GET /api/v1/info`, or `PLUGIN_VERSION` at the top of `plugin/MA3RestAPI.lua`.'
+      description: '`version` in `GET /api/v1/info`, or `PLUGIN_VERSION` at the top of `plugin/MAson.lua`.'
       placeholder: 0.1.0
     validations:
       required: true

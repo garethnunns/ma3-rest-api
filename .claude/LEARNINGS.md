@@ -6,7 +6,7 @@ Seen on grandMA3 onPC 2.5.1 unless it says otherwise; every route answered the s
 
 ## Plugins
 
-- Each call of a plugin is a fresh run of its `Main`, but the file's upvalues are shared between calls. That's how a second call (`Plugin "MA3 REST API" "stop"`) reaches the running server.
+- Each call of a plugin is a fresh run of its `Main`, but the file's upvalues are shared between calls. That's how a second call (`Plugin "MAson" "stop"`) reaches the running server.
 - grandMA3 keeps the copy of the Lua it imported, not the file: a change to the file needs the plugin imported again.
 - `coroutine.yield(seconds)` hands control back to grandMA3 for that long. A plugin that loops without yielding freezes the console.
 - LuaSocket is there, as `require 'socket'`. With `settimeout(0)` on the server, `accept()` answers at once, so the loop can yield between checks.
