@@ -178,7 +178,13 @@ local showData = obj('ShowData', { NAME = 'ShowData' }, { mediaPools, appearance
 local root = obj('Root', { NAME = 'Root' }, { showData }, { showdata = showData })
 
 -- grandMA3's globals, as far as the plugin uses them.
-Enums = { Roles = { Display = 1 } }
+Enums = { Roles = { Display = 1 }, PathType = { Library = 1 } }
+-- As onPC on Windows answers; a console says Console and its model.
+HOST = { type = 'onPC', model = 'Undefined', os = 'Windows', root = 'C:/ProgramData/MALightingTechnology' }
+function HostType() return HOST.type end
+function HostSubType() return HOST.model end
+function HostOS() return HOST.os end
+function GetPath(kind) if kind == Enums.PathType.Library then return HOST.root .. '/gma3_library' end end
 function Root() return root end
 function ShowData() return showData end
 function Patch() return patch end
@@ -470,6 +476,21 @@ check('images', status == 200 and body.images[1].no == 1 and body.images[1].file
   and body.images[1].source == 'Showfile' and body.images[1].href and body.images[1].filePath == nil, json(body))
 status, body = T.answer('GET', '/api/v1/images/1')
 check('an image', status == 200 and body.width == 128 and body.filePath == 'C:/media/images' and body.resource == false, json(body))
+check('onPC has no SFTP', body.sftpPath == nil, json(body))
+local realPath = image.FILEPATH
+HOST.type, HOST.model, HOST.os, HOST.root = 'Console', 'FullSize', 'Linux', '/home/ma/MALightingTechnology'
+image.FILEPATH = '/home/ma/MALightingTechnology/gma3_library/media/images'
+status, body = T.answer('GET', '/api/v1/images/1')
+check('on a console, its SFTP path', body.sftpPath == '/gma3_library/media/images/logo.png', json(body))
+status, body = T.answer('GET', '/api/v1/info')
+check('info says which console', body.host.type == 'Console' and body.host.model == 'FullSize' and body.host.os == 'Linux', json(body))
+image.FILEPATH = 'gdtf_generic'
+status, body = T.answer('GET', '/api/v1/images/1')
+check('a file outside grandMA3\'s folder has no SFTP path', body.sftpPath == nil, json(body))
+HOST.type, HOST.model, HOST.os, HOST.root = 'onPC', 'Undefined', 'Windows', 'C:/ProgramData/MALightingTechnology'
+image.FILEPATH = realPath
+status, body = T.answer('GET', '/api/v1/info')
+check('info on onPC has no model', body.host.type == 'onPC' and body.host.model == nil and body.host.os == 'Windows', json(body))
 status, body = T.answer('GET', '/api/v1/videos/2')
 check('a video', status == 200 and body.source == 'NDI' and body.ndiSource == 'CAMERA' and body.filePath == nil, json(body))
 status, body = T.answer('GET', '/api/v1/sounds')

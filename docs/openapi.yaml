@@ -1875,6 +1875,22 @@ components:
           type: string
           description: 'The version of grandMA3 it''s running in.'
           example: 2.5.1.1
+        host:
+          type: object
+          description: 'What grandMA3 is running on.'
+          properties:
+            type:
+              type: string
+              description: '`onPC`, or `Console` for a grandMA3 console.'
+              example: Console
+            model:
+              type: string
+              description: 'Which console, as grandMA3 names it. Left out on onPC.'
+              example: FullSize
+            os:
+              type: string
+              description: 'The operating system it runs on.'
+              example: Linux
         show:
           type: string
           description: 'The name of the show file loaded.'
@@ -2457,8 +2473,12 @@ components:
           properties:
             filePath:
               type: string
-              description: 'The folder its file is in.'
-              example: C:/ProgramData/MALightingTechnology/gma3_library/media/images
+              description: 'The folder its file is in, on the computer or console running grandMA3.'
+              example: /home/ma/MALightingTechnology/gma3_library/media/images
+            sftpPath:
+              type: string
+              description: 'On a console, where its file is over SFTP (user and password `madata`), which starts at grandMA3''s own folder. Left out on onPC, which has no SFTP, and for a file outside that folder.'
+              example: /gma3_library/media/images/haze.png
             resource:
               type: boolean
               description: 'Whether grandMA3 brought it, rather than the show.'

@@ -126,10 +126,10 @@ get('', WELCOME)
 get('/', WELCOME, url:gsub('/+$', ''))
 
 -- Info first: it says what's allowed.
-local info = get('/info', { name = 'string', version = 'string', api = 'number', grandMA3 = 'string',
+local info = get('/info', { name = 'string', version = 'string', api = 'number', grandMA3 = 'string', host = { type = 'string', model = 'string?', os = 'string?' },
   allowed = { read = 'boolean', create = 'boolean', update = 'boolean', delete = 'boolean', playback = 'boolean' } })
 if not info then print('Is the plugin running at ' .. base .. '?'); os.exit(1) end
-print(string.format('     grandMA3 %s, plugin %s', info.grandMA3, info.version))
+print(string.format('     grandMA3 %s on %s, plugin %s', info.grandMA3, info.host.type, info.version))
 if not info.allowed.read then print('Reading is turned off in the plugin\'s window.'); os.exit(1) end
 
 -- The log: what's been asked so far, the newest first.

@@ -1215,6 +1215,27 @@ local function mediaPool(kind)
     return pool
 end
 
+-- What grandMA3 is running on: onPC, or a console and which.
+-- (HostSubType is Undefined on onPC.)
+local function hostCall(f)
+    local ok, value = pcall(f)
+    if ok and type(value) == 'string' and value ~= '' and value ~= 'Undefined' then return value end
+    return nil
+end
+
+-- On a console, where a file is over SFTP: its path from grandMA3's own
+-- folder (the one gma3_library is in), which SFTP shows as /. onPC has no
+-- SFTP: its files are on the computer itself, at filePath.
+local function sftpPath(folder, fileName)
+    if not folder or folder == '' or not fileName or fileName == '' then return nil end
+    local kind = hostCall(HostType)
+    if not kind or kind == 'onPC' then return nil end
+    local library = hostCall(function() return GetPath(Enums.PathType.Library) end)
+    local root = library and library:match('^(.*)/[^/]+$')
+    if not root or folder:sub(1, #root + 1) ~= root .. '/' then return nil end
+    return folder:sub(#root + 1) .. '/' .. fileName
+end
+
 -- What every media item has, as a list gives it.
 local function mediaItem(item, object)
     item.appearance = nil
@@ -1238,6 +1259,7 @@ local function mediaOne(kind, no)
     item.appearance = nil
     local path = displayProp(object, 'FilePath')
     item.filePath = path ~= '' and path or nil
+    item.sftpPath = sftpPath(item.filePath, item.fileName)
     item.resource = yes(object, 'IsResource')
     if kind == 'meshes' then
         item.vertices = numberProp(object, 'VerticesCount')
@@ -1726,6 +1748,7 @@ local function info()
         version = PLUGIN_VERSION,
         api = API_VERSION,
         grandMA3 = Version(),
+        host = { type = hostCall(HostType), model = hostCall(HostSubType), os = hostCall(HostOS) },
         show = prop(prop(Root(), 'manetsocket'), 'showfile'),
         allowed = {
             read = allowed('read') and true or false,
