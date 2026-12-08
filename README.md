@@ -7,6 +7,8 @@
 
 <br clear="left">
 
+**grandMA3 + JSON API ≈ MAson**, for building software integrations with grandMA3.
+
 A grandMA3 plugin that serves the show data over plain HTTP, so other programs can read it and, once allowed, change it. grandMA3 has no network API for its show data (OSC takes commands in, and the web remote is a picture of the screen); this plugin answers from inside MA.
 
 - **Reading is always allowed**; **creating, updating, deleting and playback are each off** until allowed on the console. A command line needs creating, updating and deleting.
@@ -17,7 +19,7 @@ A grandMA3 plugin that serves the show data over plain HTTP, so other programs c
 
 ## Installing
 
-1. Download `MAson.lua` and `MAson.xml`, or the zip of both, from the [latest release](https://github.com/garethnunns/mason/releases/latest), and put them in grandMA3's plugin library:
+1. Download the zip of `MAson.lua` and `MAson.xml` from the [Generative Noise store](https://store.generativenoise.com/tools/mason) (or from the [latest release](https://github.com/garethnunns/mason/releases/latest)), unzip it and put them in grandMA3's plugin library:
    - onPC on Windows: `C:\ProgramData\MALightingTechnology\gma3_library\datapools\plugins`
    - onPC on macOS: `~/MALightingTechnology/gma3_library/datapools/plugins`
    - A console: `grandMA3/gma3_library/datapools/plugins` on a USB stick

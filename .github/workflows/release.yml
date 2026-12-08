@@ -45,3 +45,21 @@ jobs:
             --notes-file "docs/release-notes/${GITHUB_REF_NAME#v}.md" \
             --verify-tag \
             "MAson-${GITHUB_REF_NAME#v}.zip" plugin/MAson.lua plugin/MAson.xml docs/openapi.yaml
+
+  # The Generative Noise store (store.generativenoise.com) lists it under its
+  # tools, reading the latest release from here as it builds: once the zip
+  # is on the release, it's told to build again.
+  store:
+    name: Rebuild the store
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rebuild the store
+        run: |
+          if [ -z "$STORE_DEPLOY_HOOK" ]; then
+            echo "::warning::No STORE_DEPLOY_HOOK secret, so the store shows this release once it's next built"
+            exit 0
+          fi
+          curl -fsS -X POST "$STORE_DEPLOY_HOOK" > /dev/null
+        env:
+          STORE_DEPLOY_HOOK: ${{ secrets.STORE_DEPLOY_HOOK }}

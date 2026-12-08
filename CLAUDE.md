@@ -3,6 +3,7 @@
 A grandMA3 plugin that serves the show over plain HTTP. See README.md for what it does and its routes, CONTRIBUTING.md for how it's worked on, and .claude/LEARNINGS.md for grandMA3's quirks: add to it whenever grandMA3 surprises you.
 
 - `plugin/MAson.lua` is the whole plugin and stays one file, as grandMA3 loads it. `plugin/MAson.xml` is what grandMA3 imports.
+- It's listed at https://store.generativenoise.com/tools/mason (gn-site's `store/src/tools.mjs`), which shows `assets/logo.svg`, `docs/getting-started.md`, release notes and `docs/screenshots/share.png` as they are at the latest release's tag. `docs/getting-started.md` is the README's Installing section for someone who's downloaded the zip: a change to one changes the other.
 - `tests/harness.lua` runs it outside grandMA3 against a fake show. What the fake does is only what grandMA3 has been seen to do: a new behaviour goes in the harness with its learning in .claude/LEARNINGS.md.
 
 ## At the start of a session
