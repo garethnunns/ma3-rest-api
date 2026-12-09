@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MAson
-  version: 0.4.0
+  version: 0.4.1
   summary: A REST API for grandMA3, serving the show over plain HTTP and JSON.
   description: |
     A grandMA3 plugin that serves the show over plain HTTP, so other programs can read it and, once allowed, change it.
